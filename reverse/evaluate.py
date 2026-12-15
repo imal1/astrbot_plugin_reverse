@@ -15,6 +15,8 @@ RULE = "仅根据本轮互动相对基础人格向反差人格的变化判断。
 
 
 def configure(service, state, data):
+    from .memory import SOURCE
+
     s = state["settings"]
     if set(data) - set(s):
         raise Invalid("settings", "未知设置项。")
@@ -29,6 +31,8 @@ def configure(service, state, data):
     for k in ("eval_model_id", "fusion_model_id", "memory_source_id"):
         if s[k] is not None:
             s[k] = string(s[k], k, required=True)
+    if s["memory_linkage_enabled"] and s["memory_source_id"] != SOURCE:
+        raise Invalid("memory_source_id", "请选择兼容的记忆来源。")
     if s["eval_model_mode"] == "custom_llm" and not s["eval_model_id"]:
         raise Invalid("eval_model_id", "请选择评估模型。")
     for k in ("fusion_model_id", "eval_model_id"):
@@ -219,6 +223,14 @@ class Evaluation:
                     "guide": g["guide"],
                     "turns": turns,
                 }
+                if s["memory_linkage_enabled"]:
+                    from .memory import recall
+
+                    materials = await recall(self.service, event, turns[-1][0], m)
+                    if not self.active(self.service.store.read(), key):
+                        return
+                    if materials:
+                        payload["memories"] = materials
                 async with asyncio.timeout(45):
                     if s["eval_model_mode"] == "decision":
                         raw = await self.service.host.judge(model, RULE, payload)

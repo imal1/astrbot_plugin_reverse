@@ -6,10 +6,10 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import LLMResponse, ProviderRequest
 from astrbot.api.star import Star, StarTools
 from astrbot.api.web import json_response, request
+from astrbot.core.star.filter.command import GreedyStr
 
+from .reverse.commands import execute
 from .reverse.host import AstrHost, bridge
-from .reverse.request import scene_from
-from .reverse.scenes import resolve
 from .reverse.service import Reverse
 
 
@@ -40,16 +40,11 @@ class ReversePlugin(Star):
 
     @filter.permission_type(filter.PermissionType.ADMIN)
     @filter.command("reverse")
-    async def reverse(self, event: AstrMessageEvent):
-        """查询当前场景绑定。"""
-        scene = scene_from(event)
-        state = self.service.store.read()
-        if not scene or not state["settings"]["command_enabled"]:
-            return
-        if state["settings"]["enabled"] and resolve(state["bindings"], scene):
-            yield event.plain_result("反差 · 当前场景已绑定。")
-        else:
-            yield event.plain_result("反差 · 当前沿用 AstrBot 原有设置。")
+    async def reverse(self, event: AstrMessageEvent, args: GreedyStr):
+        """管理场景与人格，支持 list、bind、unbind、status、reset、refresh。"""
+        message = await execute(self.service, event, args)
+        if message:
+            yield event.plain_result(message)
 
     async def terminate(self):
         self.service.terminated = True

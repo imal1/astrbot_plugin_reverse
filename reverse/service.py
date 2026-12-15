@@ -8,7 +8,7 @@ import sqlite3
 from copy import deepcopy
 from time import monotonic
 
-from . import evaluate, growth, personas, render, scenes
+from . import evaluate, growth, memory, personas, render, scenes, sharing
 from .storage import Store
 from .validation import Invalid, find, string
 
@@ -48,6 +48,8 @@ class Reverse:
         self.store = Store(directory, initial_state())
         self.terminated = False
         self.diagnostics = []
+        self.suggestions = {}
+        self.pending = {}
         self.fusion = render.Fusion(self)
         self.evaluation = evaluate.Evaluation(self)
 
@@ -87,13 +89,17 @@ class Reverse:
             "caches": db.execute("SELECT count(*) FROM fusion_cache").fetchone()[0],
         }
 
+    def clear_preview(self, state, db):
+        counts = self.summary(state, db)
+        return dict(counts, impact_id=evaluate.digest([state["version"], counts]))
+
     def snapshot(self, state, db):
         meta = {
             "platforms": self.host.platforms(),
             "base_personas": self.host.bases(),
             "chat_models": self.host.providers(),
             "decision_models": self.decisions(),
-            "memory_sources": [],
+            "memory_sources": [memory.detect(self.host)[0]],
         }
         items = []
         for p in state["personas"]:
@@ -123,6 +129,36 @@ class Reverse:
         )
 
     def mutate(self, state, db, action, data):
+        if action == "data.clear_all":
+            if (
+                data.get("confirm_text") != "CLEAR_ALL"
+                or data.get("impact_id") != self.clear_preview(state, db)["impact_id"]
+            ):
+                raise Invalid("confirm_text", "请检查影响范围并重新确认清除。")
+            version = state["version"]
+            state.clear()
+            state.update(initial_state(), version=version)
+            db.execute("DELETE FROM growth_logs")
+            db.execute("DELETE FROM interactions")
+            db.execute("DELETE FROM fusion_cache")
+            db.execute("DELETE FROM idempotency_log")
+            return None
+        if action == "persona.delete":
+            p = find(state["personas"], data.get("persona_id"))
+            pid = p["id"]
+            state["personas"].remove(p)
+            state["bindings"] = [r for r in state["bindings"] if r["persona_id"] != pid]
+            db.execute("DELETE FROM growth_logs WHERE persona_id=?", (pid,))
+            db.execute("DELETE FROM interactions WHERE persona_id=?", (pid,))
+            db.execute("DELETE FROM fusion_cache WHERE persona_id=?", (pid,))
+            db.execute("DELETE FROM idempotency_log WHERE selected_id=?", (pid,))
+            return None
+        if action in ("persona.import", "persona.duplicate"):
+            return sharing.create(
+                state, data, self.host.bases(), action == "persona.duplicate"
+            )
+        if action == "memory.history_init_confirm":
+            return memory.confirm(self, state, data)
         if action == "settings.update":
             evaluate.configure(self, state, data)
             return None
@@ -212,7 +248,11 @@ class Reverse:
                 "SELECT count(*) FROM growth_logs WHERE persona_id=?", (pid,)
             ).fetchone()[0],
         }
-        if selected:
+        if action == "persona.delete":
+            selected = pid
+            growth = find(state["personas"], pid)["growth"]
+            details["progress"] = growth
+        elif selected:
             growth = find(changed["personas"], selected)["growth"]
             details.update(
                 progress=growth, completion_active=growth["completion_active"]
@@ -254,17 +294,13 @@ class Reverse:
                 selected = previous[1]
             else:
                 personas.check_revision(request.get("version"), state["version"])
-                if (
-                    action
-                    in (
-                        "binding.upsert",
-                        "binding.delete",
-                        "growth.set_stage",
-                        "growth.reset",
-                        "persona.delete",
-                    )
-                    or "impact_id" in data
-                ):
+                if action in (
+                    "binding.upsert",
+                    "binding.delete",
+                    "growth.set_stage",
+                    "growth.reset",
+                    "persona.delete",
+                ) or ("impact_id" in data and action != "data.clear_all"):
                     preview = self.impact(
                         state, db, {"action": action, "payload": data}
                     )
@@ -306,6 +342,15 @@ class Reverse:
                 raise Invalid("payload", "请求格式无效。")
             action = string(request.get("action"), "action", 80, True)
             data = request.get("payload", {})
+            if action == "memory.history_init_preview":
+                state = self.store.read()
+                result = await memory.suggest(self, state, data)
+                return {
+                    "ok": True,
+                    "data": result,
+                    "version": state["version"],
+                    "error": None,
+                }
             if action in ("preview.inspect", "preview.chat"):
                 state = self.store.read()
                 result = await render.preview(
@@ -323,9 +368,21 @@ class Reverse:
                 "binding.resolve",
                 "fusion.inspect",
                 "growth.logs",
+                "persona.export",
+                "persona.import_preview",
+                "persona.delete_preview",
+                "data.clear_preview",
+                "memory.status",
             ):
                 answer = self.write(request, action, data)
                 self.evaluation.prune()
+                if not answer["idempotent_replay"]:
+                    self.suggestions.clear()
+                    self.pending.clear()
+                if action == "data.clear_all" and not answer["idempotent_replay"]:
+                    self.evaluation.last.clear()
+                    self.diagnostics.clear()
+                    answer["data"]["diagnostics"] = []
                 if action == "fusion.rebuild" and not answer["idempotent_replay"]:
                     for p in answer["data"]["personas"]:
                         if data.get("persona_id") in (None, p["id"]):
@@ -335,6 +392,20 @@ class Reverse:
             with self.store.transaction() as (state, db):
                 if action == "snapshot":
                     result = self.snapshot(state, db)
+                elif action == "memory.status":
+                    result = [memory.detect(self.host)[0]]
+                elif action == "persona.export":
+                    result = sharing.export(
+                        find(state["personas"], data.get("persona_id"))
+                    )
+                elif action == "persona.import_preview":
+                    result = sharing.preview(data.get("text"))
+                elif action == "persona.delete_preview":
+                    result = self.impact(
+                        state, db, {"action": "persona.delete", "payload": data}
+                    )
+                elif action == "data.clear_preview":
+                    result = self.clear_preview(state, db)
                 elif action == "growth.logs":
                     result = growth.logs(
                         db, find(state["personas"], data.get("persona_id")), data
