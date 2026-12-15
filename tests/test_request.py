@@ -100,3 +100,22 @@ async def test_ambiguous_host_hook_stops_inference_without_echoing_content():
         "正文" not in msg and "其他注入" not in msg for msg in notices + diagnostics
     )
     assert req.system_prompt == block("其他注入")
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_reject_old_examples(count):
+    previous = [
+        {"role": role, "content": "原示例", "_no_save": True}
+        for role in ("user", "assistant")
+    ] * 2
+    req = SimpleNamespace(system_prompt=block("原"), contexts=previous.copy())
+    with pytest.raises(Incompatible):
+        replace_persona(req, block("原"), previous[:count], "新", [])
+    assert req.contexts == previous
+
+
+async def test_independent_fixed(call):
+    result = await call(
+        "preview.inspect", {"draft": {"body": "新", "fixed_settings": "固定"}}
+    )
+    assert "固定" in result["data"]["body"]

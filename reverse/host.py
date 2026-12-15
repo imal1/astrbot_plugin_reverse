@@ -26,6 +26,40 @@ class AstrHost:
             raise ValueError("未获得可用的模型回复。")
         return response.completion_text.strip()
 
+    def decisions(self):
+        return [
+            {"id": p.meta().id, "name": p.meta().id}
+            for p in self.context.provider_manager.decision_provider_insts
+        ]
+
+    async def judge(self, model, rule, payload):
+        from astrbot.api.provider import DecisionBooleanQuestion, DecisionChoiceQuestion
+
+        result = await self.context.decision.ask(
+            {
+                "relevant": DecisionBooleanQuestion(rule + "本轮互动是否相关？"),
+                "direction": DecisionChoiceQuestion(
+                    rule + "变化方向？",
+                    {
+                        "up": "向反差人格靠近",
+                        "down": "向基础人格靠近",
+                        "flat": "无变化",
+                    },
+                ),
+                "habit": DecisionBooleanQuestion(rule + "是否强化了长期习惯？"),
+                "strength": DecisionBooleanQuestion(rule + "本次互动具有强烈影响吗？"),
+            },
+            payload,
+            provider_id=model,
+        )
+        return {
+            "direction": result["direction"].choice,
+            "confidence": result["direction"].confidence,
+            "relevant": result["relevant"].probability >= 0.5,
+            "habit": result["habit"].probability >= 0.5,
+            "strength": result["strength"].probability,
+        }
+
     def platforms(self):
         return [
             {"platform": p.meta().name, "platform_instance_id": p.meta().id}

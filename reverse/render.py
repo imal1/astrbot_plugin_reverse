@@ -31,7 +31,7 @@ def render(p, base, x, cache):
     )
     n = sum(pair["source"] == "base" for pair in pairs)
     body = cache.get("text") or p["body"]
-    if p["base_persona_id"] and p["fixed_settings"]:
+    if p["fixed_settings"]:
         body = "始终遵守以下设定：\n" + p["fixed_settings"] + "\n\n" + body
     result = {
         "body": body,
@@ -106,6 +106,7 @@ def signature(host, state, p, base):
     inputs = [
         p["id"],
         p["cache_revision"],
+        state.get("generation"),
         model,
         base["id"],
         base["body"],

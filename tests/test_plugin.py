@@ -61,3 +61,43 @@ async def test_bridge(api):
         assert status == code and response["data"]["ok"] == (status == 200)
     api.terminated = True
     assert (await bridge(api, Obj(username="root", json=payload)))[1] == 503
+
+
+async def test_stale_impact_requires_reconfirmation(api, host, call):
+    p = (await call("persona.create", {"name": "a", "body": "b"}))["data"]["personas"][
+        0
+    ]
+    payload = {"scope": "all", "chat_type": "group", "persona_id": p["id"]}
+    action = "binding.upsert"
+    impact = (await call("impact", {"action": action, "payload": payload}))["data"]
+    await api.apply(event(), req())
+    assert (await call(action, dict(**payload, impact_id=impact["impact_id"])))[
+        "error"
+    ]["code"] == "version_conflict"
+
+
+async def test_switch_during_resolution(api, host, call):
+    from test_render import DRAFT
+
+    p = (await call("persona.create", DRAFT))["data"]["personas"][0]
+    await call(
+        "binding.upsert", {"persona_id": p["id"], "scope": "all", "chat_type": "group"}
+    )
+
+    async def resolve(**kw):
+        assert (
+            await call(
+                "growth.set_stage",
+                {"persona_id": p["id"], "stage": "full", "progress_revision": 1},
+            )
+        )["ok"]
+        return None, None, False
+
+    host.context = Obj(persona_manager=Obj(resolve_selected_persona=resolve))
+    host.results = ["旧正文"]
+    request = req()
+    request.conversation = object()
+    await api.apply(event(), request)
+    assert (
+        "旧正文" not in request.system_prompt and DRAFT["body"] in request.system_prompt
+    )

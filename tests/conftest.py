@@ -63,6 +63,21 @@ def call(api):
                 if p["id"] == payload["id"]:
                     options.update(content_revision=p["content_revision"])
         options.update(kwargs)
+        if (
+            action
+            in (
+                "binding.upsert",
+                "binding.delete",
+                "growth.set_stage",
+                "growth.reset",
+                "persona.delete",
+            )
+            and "impact_id" not in payload
+        ):
+            preview = await invoke("impact", {"action": action, "payload": payload})
+            if not preview["ok"]:
+                return preview
+            payload = dict(payload, impact_id=preview["data"]["impact_id"])
         return await api.dispatch(
             "root", dict(action=action, payload=payload or {}, **options)
         )

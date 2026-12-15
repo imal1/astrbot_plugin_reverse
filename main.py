@@ -3,7 +3,7 @@
 import asyncio
 
 from astrbot.api.event import AstrMessageEvent, filter
-from astrbot.api.provider import ProviderRequest
+from astrbot.api.provider import LLMResponse, ProviderRequest
 from astrbot.api.star import Star, StarTools
 from astrbot.api.web import json_response, request
 
@@ -33,6 +33,11 @@ class ReversePlugin(Star):
     async def apply_reverse(self, event: AstrMessageEvent, req: ProviderRequest):
         await self.service.apply(event, req)
 
+    @filter.on_llm_response(priority=-100)
+    async def evaluate_reverse(self, event: AstrMessageEvent, resp: LLMResponse):
+        if resp.role == "assistant" and not resp.tools_call_name:
+            self.service.evaluation.complete(event, resp.completion_text)
+
     @filter.permission_type(filter.PermissionType.ADMIN)
     @filter.command("reverse")
     async def reverse(self, event: AstrMessageEvent):
@@ -48,7 +53,11 @@ class ReversePlugin(Star):
 
     async def terminate(self):
         self.service.terminated = True
-        tasks = [self.maintenance, *self.service.fusion.jobs.values()]
+        tasks = [
+            self.maintenance,
+            *self.service.evaluation.jobs,
+            *self.service.fusion.jobs.values(),
+        ]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

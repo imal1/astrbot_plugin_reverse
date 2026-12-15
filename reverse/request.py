@@ -22,11 +22,16 @@ def messages(pairs):
 def replace_persona(req, original, examples, body, pairs):
     prompt = req.system_prompt or ""
     count = int(bool(original))
+    extra = req.contexts[len(examples) : len(examples) + 2]
     if (
         prompt.count("<persona_instructions>") != count
         or prompt.count("</persona_instructions>") != count
         or (original and original not in prompt)
         or req.contexts[: len(examples)] != examples
+        or (
+            [m.get("role") for m in extra] == ["user", "assistant"]
+            and all(m.get("_no_save") for m in extra)
+        )
         or any(turn.get("_no_save") is not True for turn in examples)
     ):
         raise Incompatible
@@ -66,8 +71,11 @@ async def handle_request(manager, event, req, body, pairs, diagnose, current=Non
                 )
 
                 original = CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
-        if current and not current():
-            return False
+        if current:
+            result = current()
+            if not result:
+                return False
+            body, pairs = result
         replace_persona(req, original, examples, body, pairs)
     except Exception:  # noqa: BLE001 - 宿主和第三方插件异常必须阻止混合请求
         # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。

@@ -6,8 +6,9 @@ import hmac
 import json
 import sqlite3
 from copy import deepcopy
+from time import monotonic
 
-from . import personas, render, scenes
+from . import evaluate, growth, personas, render, scenes
 from .storage import Store
 from .validation import Invalid, find, string
 
@@ -48,11 +49,17 @@ class Reverse:
         self.terminated = False
         self.diagnostics = []
         self.fusion = render.Fusion(self)
+        self.evaluation = evaluate.Evaluation(self)
+
+    def decisions(self):
+        return self.host.decisions() if hasattr(self.host, "decisions") else []
 
     async def maintain(self):
         while not self.terminated:
             await asyncio.sleep(60)
             try:
+                self.evaluation.due(monotonic())
+                self.evaluation.tick(personas.now())
                 await self.fusion.retry()
             except Exception:  # noqa: BLE001 - 后台维护需隔离宿主和存储异常
                 self.diagnose("后台更新失败，将于下一轮重试。")
@@ -85,7 +92,7 @@ class Reverse:
             "platforms": self.host.platforms(),
             "base_personas": self.host.bases(),
             "chat_models": self.host.providers(),
-            "decision_models": [],
+            "decision_models": self.decisions(),
             "memory_sources": [],
         }
         items = []
@@ -94,7 +101,18 @@ class Reverse:
                 state, db, p, render.base_of(p, meta["base_personas"])
             )
             cache.pop("text", None)
-            items.append(dict(p, fusion_cache=cache))
+            reason = (
+                cache["last_error"]["message"]
+                if cache["last_error"] and p["growth"]["enabled"]
+                else None
+            )
+            items.append(
+                dict(
+                    p,
+                    fusion_cache=cache,
+                    growth=dict(p["growth"], paused_reason=reason),
+                )
+            )
         return dict(
             state,
             personas=items,
@@ -105,6 +123,9 @@ class Reverse:
         )
 
     def mutate(self, state, db, action, data):
+        if action == "settings.update":
+            evaluate.configure(self, state, data)
+            return None
         if action in ("persona.create", "persona.update"):
             before = next(
                 (
@@ -120,6 +141,26 @@ class Reverse:
             if before is not None and before != p["cache_revision"]:
                 db.execute("DELETE FROM fusion_cache WHERE persona_id=?", (p["id"],))
             return p["id"]
+        if action in ("growth.set_stage", "growth.update_config", "growth.reset"):
+            p = find(state["personas"], data.get("persona_id"))
+            if action == "growth.set_stage" and "draft" in data:
+                if (
+                    not isinstance(data["draft"], dict)
+                    or data["draft"].get("id") != p["id"]
+                ):
+                    raise Invalid("draft", "人格不匹配。")
+                self.mutate(state, db, "persona.update", data["draft"])
+            if action != "growth.update_config":
+                p["reset_generation"] = p.get("reset_generation", 0) + 1
+            growth.edit(
+                db,
+                p,
+                data,
+                action,
+                render.base_of(p, self.host.bases()),
+                self.host.platforms(),
+            )
+            return p["id"]
         if action in ("fusion.clear", "fusion.rebuild"):
             items = state["personas"]
             if data.get("persona_id") is not None:
@@ -130,6 +171,7 @@ class Reverse:
             return None
         if action in ("binding.upsert", "binding.delete"):
             scenes.mutate(state, action, data, self.host.platforms())
+            state["eval_generation"] = state.get("eval_generation", 0) + 1
             return None
         raise Invalid("action", "未知操作。")
 
@@ -175,6 +217,21 @@ class Reverse:
             details.update(
                 progress=growth, completion_active=growth["completion_active"]
             )
+        summary = {k: v for k, v in details.items() if k not in ("progress", "records")}
+        if selected:
+            summary["progress"] = {
+                k: growth[k] for k in ("x", "h", "c", "trend", "progress_revision")
+            }
+        if action == "persona.delete":
+            summary["records"] = details["records"]
+        details["impact_id"] = evaluate.digest(
+            [
+                state["version"],
+                action,
+                {k: v for k, v in payload.items() if k != "impact_id"},
+                summary,
+            ]
+        )
         return details
 
     def write(self, request, action, data):
@@ -197,6 +254,26 @@ class Reverse:
                 selected = previous[1]
             else:
                 personas.check_revision(request.get("version"), state["version"])
+                if (
+                    action
+                    in (
+                        "binding.upsert",
+                        "binding.delete",
+                        "growth.set_stage",
+                        "growth.reset",
+                        "persona.delete",
+                    )
+                    or "impact_id" in data
+                ):
+                    preview = self.impact(
+                        state, db, {"action": action, "payload": data}
+                    )
+                    if data.get("impact_id") != preview["impact_id"]:
+                        raise Invalid(
+                            "impact_id",
+                            "影响范围有变化，请重新确认。",
+                            "version_conflict",
+                        )
                 selected = self.mutate(state, db, action, data)
                 state["version"] += 1
                 db.execute(
@@ -245,8 +322,10 @@ class Reverse:
                 "impact",
                 "binding.resolve",
                 "fusion.inspect",
+                "growth.logs",
             ):
                 answer = self.write(request, action, data)
+                self.evaluation.prune()
                 if action == "fusion.rebuild" and not answer["idempotent_replay"]:
                     for p in answer["data"]["personas"]:
                         if data.get("persona_id") in (None, p["id"]):
@@ -256,6 +335,10 @@ class Reverse:
             with self.store.transaction() as (state, db):
                 if action == "snapshot":
                     result = self.snapshot(state, db)
+                elif action == "growth.logs":
+                    result = growth.logs(
+                        db, find(state["personas"], data.get("persona_id")), data
+                    )
                 elif action == "fusion.inspect":
                     p = find(state["personas"], data.get("persona_id"))
                     result = self.fusion.inspect(
@@ -299,41 +382,29 @@ class Reverse:
             if not pid:
                 return
         await self.fusion.refresh(pid)
-        with self.store.transaction() as (state, db):
-            if (
-                self.terminated
-                or not state["settings"]["enabled"]
-                or scenes.resolve(state["bindings"], scene) != pid
-            ):
-                return
-            p = find(state["personas"], pid)
-            base = render.base_of(p, self.host.bases())
-            cache = self.fusion.inspect(state, db, p, base)
-            output = render.render(p, base, p["growth"]["x"], cache)
-        pairs = [(ex["user"], ex["assistant"]) for ex in output["examples"]]
 
         def current():
             if self.terminated:
-                return False
-            latest = self.store.read()
-            if (
-                not latest["settings"]["enabled"]
-                or scenes.resolve(latest["bindings"], scene) != pid
-            ):
-                return False
-            active = find(latest["personas"], pid)
-            return (
-                active["content_revision"] == p["content_revision"]
-                and active["cache_revision"] == p["cache_revision"]
-                and render.base_of(active, self.host.bases()) == base
-            )
+                return None
+            with self.store.transaction() as (latest, db):
+                active = scenes.resolve(latest["bindings"], scene)
+                if not latest["settings"]["enabled"] or not active:
+                    return None
+                p = find(latest["personas"], active)
+                base = render.base_of(p, self.host.bases())
+                cache = self.fusion.inspect(latest, db, p, base)
+                output = render.render(p, base, p["growth"]["x"], cache)
+                pairs = [(ex["user"], ex["assistant"]) for ex in output["examples"]]
+            if not cache["last_error"]:
+                self.evaluation.tag(event, latest, p, scene, base)
+            return output["body"], pairs
 
         await handle_request(
             self.host.context.persona_manager,
             event,
             req,
-            output["body"],
-            pairs,
+            "",
+            [],
             self.diagnose,
             current,
         )
