@@ -48,7 +48,9 @@ export async function request<T>(
     throw Object.assign(
       new Error(
         error?.code === 'version_conflict'
-          ? '配置或进度已更新。草稿已保留，请核对最新数据后重新提交。'
+          ? error.field === 'impact_id'
+            ? '影响范围或进度已更新。请关闭确认框，重新预览并确认。'
+            : '配置或进度已更新。草稿已保留，请核对最新数据后重新提交。'
           : error?.message || '服务未返回有效数据，请检查插件状态。',
       ),
       { field: error?.field, code: error?.code },

@@ -191,12 +191,7 @@ export function GrowthPage({
   }
   async function submit() {
     if (!pending) return
-    await write(
-      pending.action,
-      pending.action === 'growth.update_config'
-        ? pending.payload
-        : { ...pending.payload, impact_id: pending.impact.impact_id },
-    )
+    await write(pending.action, { ...pending.payload, impact_id: pending.impact.impact_id })
     const next = { ...parts }
     delete next[pending.part]
     patch(next)
