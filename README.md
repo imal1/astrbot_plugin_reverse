@@ -1,3 +1,5 @@
+<img src="logo.png" width="96" height="96" align="right" alt="反差 · 鲸鱼娘">
+
 # 反差 · Reverse
 
 一个 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 插件，目标是让同一个角色在不同私聊和群聊中呈现不同性格，保留原有的关系和记忆权限。
