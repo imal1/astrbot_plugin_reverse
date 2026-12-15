@@ -1,0 +1,11 @@
+fieldset {margin:0;padding:0;border:0;min-width:0}
+.lucide {width:var(--od-icon-size);height:var(--od-icon-size);flex:none;stroke-width:1.8}
+.avatar {display:grid;place-items:center;color:var(--strong);background:var(--tint)}
+.hero,.hero>*,.field,.infoBox,.adminStack,.od-stack {min-width:0;overflow-wrap:anywhere}
+label.field {font-size:var(--label);font-weight:500}
+.grow {min-height:0}
+button.btn,button.primary,.adminStack select,.adminStack input:not([type=checkbox]),button.ic,button.link {min-height:44px}
+body:has(dialog[open]){overflow:hidden}
+#trialDrawer .composer .primary {min-width:44px}
+.dialogactions {position:sticky;bottom:0;background:white;z-index:1}
+@media(max-width:600px){.desk .hero .actions{display:flex;flex-wrap:wrap}.hero .actions .primary{flex:auto}.crumb{overflow:hidden}.bar{flex-wrap:wrap}.adminStack .subnav{gap:4px}.head .crumb{margin:0}.adminStack .dataGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs button{font-size:13px}}
