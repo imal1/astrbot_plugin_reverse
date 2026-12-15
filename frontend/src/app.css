@@ -1,3 +1,4 @@
+.raw,.compare{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}.compare,.raw{overflow:auto}.raw{max-height:38vh;padding:14px;background:var(--tint);border-radius:10px;margin:8px 0 14px}.wrap{flex-wrap:wrap;gap:10px}.trial select{min-width:0;width:0}#trialDrawer .trial{padding:10px var(--pad)}.trial .quiet{flex-shrink:0}.trial{align-items:center}.compare{min-height:0}.trial+.notice{margin-inline:var(--pad)}
 fieldset {margin:0;padding:0;border:0;min-width:0}
 .lucide {width:var(--od-icon-size);height:var(--od-icon-size);flex:none;stroke-width:1.8}
 .avatar {display:grid;place-items:center;color:var(--strong);background:var(--tint)}
