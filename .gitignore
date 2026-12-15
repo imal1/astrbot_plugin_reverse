@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.db*
+*.sqlite*
+data/
+logs/
+*.log
+graphify-out/
+.scratch/
+.ruff_cache/
+.pytest_cache/
+node_modules/
+.DS_Store

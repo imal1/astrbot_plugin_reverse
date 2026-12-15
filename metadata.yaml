@@ -1,0 +1,13 @@
+name: astrbot_plugin_reverse
+author: imal1
+version: "0.1.0"
+desc: 反差开发预览版。管理员使用 /reverse 检查私聊或群聊场景，私聊可查看当前原生人格。
+display_name: 反差
+repo: https://github.com/imal1/astrbot_plugin_reverse
+category: ai_context
+tags:
+  - 人格
+  - 场景
+astrbot_version: ">=4.30.4,<5"
+links:
+  issues: https://github.com/imal1/astrbot_plugin_reverse/issues
