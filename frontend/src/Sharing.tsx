@@ -6,11 +6,12 @@ import { Metrics } from './Records'
 import { stages } from './Fusion'
 import { request, failure } from './lib/bridge'
 
+type ImportPreview = { draft: Draft; growth: Partial<Growth>; warnings?: string[] }
 type Props = { state: Snapshot; write: Write; close: () => void; saved: (id: string) => void }
 export function ImportDialog({ state, write, close, saved }: Props) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [file, setFile] = useState<{ draft: Draft; growth: Partial<Growth>; text: string }>(),
+    [file, setFile] = useState<ImportPreview & { text: string }>(),
     [name, setName] = useState(''),
     [base, select] = useState('')
   const seq = useRef(0)
@@ -26,10 +27,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
     try {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer())
       if (seq.current !== n) return
-      const preview = await request<{ draft: Draft; growth: Partial<Growth> }>(
-        'persona.import_preview',
-        { text },
-      )
+      const preview = await request<ImportPreview>('persona.import_preview', { text })
       if (seq.current === n) {
         setFile({ ...preview, text })
         setName(preview.draft.name)
@@ -89,6 +87,16 @@ export function ImportDialog({ state, write, close, saved }: Props) {
           <b>
             导入预览 · {stages[file.draft.stage ?? 'full'][0]} · {file.draft.examples.length} 对示例
           </b>
+          {file.growth.x != null && file.growth.h != null && (
+            <p>
+              初始反差程度 {file.growth.x}% · 习惯值 {file.growth.h}%
+            </p>
+          )}
+          {file.warnings?.map((warning, i) => (
+            <p key={i} className="notice alert">
+              {warning}
+            </p>
+          ))}
           <div className="raw">
             {file.draft.body}
             <p>固定设定　{file.draft.fixed_settings || '未填写'}</p>

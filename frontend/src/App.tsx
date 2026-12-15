@@ -43,16 +43,24 @@ export function App() {
     [leave, setLeave] = useState<() => void>(),
     [revision, setRevision] = useState(0)
   const [importing, upload] = useState(false)
-  const lock = useRef(false),
+  const snapshotRequest = useRef(0),
+    lock = useRef(false),
     attempt = useRef({ key: '', id: '' })
+  function trackDraft(value: boolean) {
+    if (value) snapshotRequest.current++
+    setDirty(value)
+  }
   async function load() {
+    const ticket = ++snapshotRequest.current
     setError('')
     try {
       const result = await request<Snapshot>('snapshot')
+      if (ticket !== snapshotRequest.current) return
+      setDirty(false)
       setState(result)
       setRevision((n) => n + 1)
     } catch (e) {
-      setError(failure(e))
+      if (ticket === snapshotRequest.current) setError(failure(e))
     }
   }
   useEffect(() => {
@@ -76,6 +84,7 @@ export function App() {
     if (!state || lock.current) throw new Error('正在保存，请稍候。')
     const key = JSON.stringify([state.version, action, payload])
     if (key !== attempt.current.key) attempt.current = { key, id: crypto.randomUUID() }
+    snapshotRequest.current++
     lock.current = true
     try {
       const result = await request<Snapshot>(action, payload, state.version, attempt.current.id)
@@ -93,6 +102,8 @@ export function App() {
     else run()
   }
   function go(next: number, selected = id, edit = false) {
+    snapshotRequest.current++
+    setRevision((v) => v + 1)
     setPage(next)
     setId(selected)
     setEditing(edit)
@@ -206,16 +217,7 @@ export function App() {
             <BookOpen />
             <span className="guideLabel">使用指南</span>
           </button>
-          <button
-            className="ic"
-            aria-label="刷新数据"
-            onClick={() =>
-              guard(() => {
-                setDirty(false)
-                void load()
-              })
-            }
-          >
+          <button className="ic" aria-label="刷新数据" onClick={() => guard(() => void load())}>
             <RefreshCw />
           </button>
           <span className="sep" />
@@ -239,7 +241,7 @@ export function App() {
                 persona={selected}
                 scope={range(state.bindings, id)}
                 back={() => guard(() => go(0))}
-                dirty={setDirty}
+                dirty={trackDraft}
                 write={write}
                 saved={saved}
                 growth={() => guard(() => go(2, id))}
@@ -299,7 +301,7 @@ export function App() {
                   state={state}
                   persona={current}
                   write={write}
-                  dirty={setDirty}
+                  dirty={trackDraft}
                   open={open}
                 />
               ) : (
@@ -308,7 +310,7 @@ export function App() {
             </div>
           )}
           {page === 4 && (
-            <SettingsPage state={state} write={write} dirty={setDirty} cleared={() => go(0, '')} />
+            <SettingsPage state={state} write={write} dirty={trackDraft} cleared={() => go(0, '')} />
           )}
           {importing && (
             <ImportDialog state={state} write={write} close={() => upload(false)} saved={saved} />

@@ -34,6 +34,30 @@ test('导入超过 100000 字节在读取前拒绝，取消不提交', async () 
   expect((await screen.findByRole('alert')).textContent).toContain('100,000')
   expect(api).not.toHaveBeenCalled()
 })
+test('导入预览显示调整后的初始值、警告及纯文本正文，确认提交重新指定的名称', async () => {
+  const write = vi.fn().mockResolvedValue({ selected_id: 'new' }),
+    saved = vi.fn()
+  mock({
+    draft: { name: '测试', body: '<b>文本</b>', examples: [], stage: 'revealing' },
+    growth: { min_degree: 72, max_degree: 80, x: 72, h: 72 },
+    warnings: ['已按范围调整到 72%'],
+  })
+  render(<ImportDialog state={state} write={write} close={vi.fn()} saved={saved} />)
+  fireEvent.change(screen.getByLabelText('选择 JSON 文件'), {
+    target: { files: [{ size: 2, arrayBuffer: async () => new TextEncoder().encode('{}').buffer }] },
+  })
+  expect(await screen.findByText('<b>文本</b>')).toBeTruthy()
+  expect(screen.getByText('已按范围调整到 72%')).toBeTruthy()
+  expect(screen.getByText('初始反差程度 72% · 习惯值 72%')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('新名称'), { target: { value: '副本' } })
+  fireEvent.click(screen.getByText('确认导入'))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledWith('new'))
+  expect(write).toHaveBeenCalledWith('persona.import', {
+    name: '副本',
+    text: '{}',
+    base_persona_id: null,
+  })
+})
 test('历史评估只预览，不同步档位，取消不创建', async () => {
   const write = vi.fn()
   mock({
