@@ -85,15 +85,16 @@ def excerpts(result, group=False):
 async def recall(service, event, query, member):
     _, bridge = detect(service.host, False)
     if not bridge:
-        return [], "记忆来源不可用，已仅评估当前对话。"
+        return [], "记忆来源不可用，已仅评估当前对话。", None
     try:
         async with asyncio.timeout(5):
             result = await bridge.recall(event=event, query=query, top_k=5)
         if result.get("ok") is True and detect(service.host, False)[1] is bridge:
-            return excerpts(result, member["chat_type"] == "group"), None
+            materials = excerpts(result, member["chat_type"] == "group")
+            return materials, None, bridge if materials else None
     except Exception:  # noqa: BLE001 - 只回退到当轮，不暴露来源响应
-        return [], "记忆来源请求失败，已仅评估当前对话。"
-    return [], "记忆来源拒绝或不可用，已仅评估当前对话。请重新检测。"
+        return [], "记忆来源请求失败，已仅评估当前对话。", None
+    return [], "记忆来源拒绝或不可用，已仅评估当前对话。请重新检测。", None
 
 
 def permission(service, state, data):

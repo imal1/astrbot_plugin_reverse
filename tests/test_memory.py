@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -208,3 +209,30 @@ async def test_unloaded_bridge(call, host, active, api):
     await api.evaluation.wait()
     assert "已撤回" not in str(host.calls)
     assert (await call("memory.status"))["data"][0]["status"] == "api_unavailable"
+
+
+@pytest.mark.parametrize("change", ["unload", "deny", "replace"])
+async def test_memory_revoked_during_evaluation(call, host, active, api, change):
+    async def recall(**kwargs):
+        return {
+            "ok": True,
+            "memories": [{"content": "已获授权", "reason": "acl_allowed:group:G"}],
+        }
+
+    source = Obj(recall=recall)
+    install(host, source)
+    await call("settings.update", SETTINGS)
+    future = asyncio.Future()
+    host.results.append(future)
+    await turn(api, 1)
+    await asyncio.sleep(0)
+    assert "已获授权" in host.calls[-1][2]
+    if change == "deny":
+        source.p5_capability_status = lambda: {"recall_gate": True}
+    else:
+        install(host, None if change == "unload" else Obj(recall=recall))
+    future.set_result(ANSWER)
+    await api.evaluation.wait()
+    state = (await call())["data"]
+    assert state["personas"][0]["growth"]["x"] == 70
+    assert state["clear_summary"]["records"] == 0

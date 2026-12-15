@@ -223,10 +223,11 @@ class Evaluation:
                     "guide": g["guide"],
                     "turns": turns,
                 }
+                source = None
                 if s["memory_linkage_enabled"]:
-                    from .memory import recall
+                    from .memory import detect, recall
 
-                    materials, problem = await recall(
+                    materials, problem, source = await recall(
                         self.service, event, turns[-1][0], m
                     )
                     if not self.active(self.service.store.read(), key):
@@ -248,6 +249,12 @@ class Evaluation:
                             )
                         )
                     advice = validate(raw)
+                # 模型等待期间可能发生来源撤权、卸载或重载。
+                if (
+                    source is not None
+                    and detect(self.service.host, False)[1] is not source
+                ):
+                    return
                 with self.service.store.transaction(write=True) as (state, db):
                     active = self.active(state, key)
                     if (
