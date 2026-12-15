@@ -459,6 +459,9 @@ class Reverse:
     async def apply(self, event, req):
         from .request import handle_request, scene_from
 
+        # 宿主可能为同一事件多次构造请求，不能沿用上一次的评估资格。
+        if event.get_extra(evaluate.KEY):
+            event.set_extra(evaluate.KEY, None)
         scene = scene_from(event)
         if (
             self.terminated
@@ -475,8 +478,10 @@ class Reverse:
             if not pid:
                 return
         await self.fusion.refresh(pid)
+        tag_args = None
 
         def current():
+            nonlocal tag_args
             if self.terminated:
                 return None
             with self.store.transaction() as (latest, db):
@@ -489,7 +494,7 @@ class Reverse:
                 output = render.render(p, base, p["growth"]["x"], cache)
                 pairs = [(ex["user"], ex["assistant"]) for ex in output["examples"]]
             if not cache["last_error"]:
-                self.evaluation.tag(event, latest, p, scene, base)
+                tag_args = (latest, p, scene, base)
             return output["body"], pairs
 
         applied = await handle_request(
@@ -503,3 +508,5 @@ class Reverse:
         )
         if applied:
             self.diagnose(None)
+            if tag_args is not None:
+                self.evaluation.tag(event, *tag_args)

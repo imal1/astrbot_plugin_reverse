@@ -42,6 +42,39 @@ async def turn(api, i, user="A"):
     api.evaluation.complete(e, "回应")
 
 
+@pytest.mark.parametrize("previous_request", [False, True])
+async def test_blocked_request_cannot_score(api, host, call, active, previous_request):
+    await call("settings.update", {"eval_every_turns": 1})
+    host.results.append(ANSWER)
+    e = event("A")
+    extra = {}
+    e.get_extra = extra.get
+    e.set_extra = extra.__setitem__
+    e.message_obj = Obj(message_id="1")
+    e.get_message_str = lambda: "互动A"
+    stopped = []
+    e.stop_event = lambda: stopped.append(True)
+    e.plain_result = str
+    e.send = lambda message: asyncio.sleep(0)
+    if previous_request:
+        await api.apply(e, req())
+    ambiguous = req()
+    ambiguous.system_prompt = "<persona_instructions>未知</persona_instructions>"
+    await api.apply(e, ambiguous)
+    assert stopped
+    api.evaluation.complete(e, "迟到的回复")
+    await api.evaluation.wait()
+    state = (await call())["data"]
+    assert state["personas"][0]["growth"]["x"] == 70
+    assert state["clear_summary"]["records"] == 0 and len(host.calls) == 1
+
+    # 被拦截的请求不能消耗这条消息的去重标识。
+    await turn(api, 1)
+    await api.evaluation.wait()
+    assert (await call())["data"]["personas"][0]["growth"]["x"] == 73
+    assert len(host.calls) == 2
+
+
 async def test_idle_and_dedupe(api, host, call, active):
     host.results += [ANSWER, ANSWER]
     for i in [1, 2, 3, 4, 4]:
