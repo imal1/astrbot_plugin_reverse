@@ -57,8 +57,8 @@ class AstrHost:
             )
         return result
 
-    async def default_model(self):
-        provider = await self.context.get_using_provider_async()
+    def default_model(self):
+        provider = self.context.get_using_provider()
         return provider.meta().id if provider else ""
 
 

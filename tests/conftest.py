@@ -39,7 +39,7 @@ class Host:
             raise result
         return await result if hasattr(result, "__await__") else result
 
-    async def default_model(self):
+    def default_model(self):
         return "chat"
 
 

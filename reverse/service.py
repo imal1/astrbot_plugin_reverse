@@ -1,12 +1,13 @@
 """管理员请求与正式消息共用的反差服务。"""
 
+import asyncio
 import hashlib
 import hmac
 import json
 import sqlite3
 from copy import deepcopy
 
-from . import personas, scenes
+from . import personas, render, scenes
 from .storage import Store
 from .validation import Invalid, find, string
 
@@ -46,6 +47,15 @@ class Reverse:
         self.store = Store(directory, initial_state())
         self.terminated = False
         self.diagnostics = []
+        self.fusion = render.Fusion(self)
+
+    async def maintain(self):
+        while not self.terminated:
+            await asyncio.sleep(60)
+            try:
+                await self.fusion.retry()
+            except Exception:  # noqa: BLE001 - 后台维护需隔离宿主和存储异常
+                self.diagnose("后台更新失败，将于下一轮重试。")
 
     def diagnose(self, message):
         entry = {"status": "error", "message": message}
@@ -80,13 +90,10 @@ class Reverse:
         }
         items = []
         for p in state["personas"]:
-            cache = {
-                "status": "not_needed",
-                "source": "reverse",
-                "last_error": None,
-                "updated_at": None,
-                "fused_x": None,
-            }
+            cache = self.fusion.inspect(
+                state, db, p, render.base_of(p, meta["base_personas"])
+            )
+            cache.pop("text", None)
             items.append(dict(p, fusion_cache=cache))
         return dict(
             state,
@@ -99,10 +106,28 @@ class Reverse:
 
     def mutate(self, state, db, action, data):
         if action in ("persona.create", "persona.update"):
+            before = next(
+                (
+                    p["cache_revision"]
+                    for p in state["personas"]
+                    if p["id"] == data.get("id")
+                ),
+                None,
+            )
             p = personas.save(
                 state, data, self.host.bases(), action == "persona.create"
             )
+            if before is not None and before != p["cache_revision"]:
+                db.execute("DELETE FROM fusion_cache WHERE persona_id=?", (p["id"],))
             return p["id"]
+        if action in ("fusion.clear", "fusion.rebuild"):
+            items = state["personas"]
+            if data.get("persona_id") is not None:
+                items = [find(items, data["persona_id"])]
+            if action == "fusion.clear":
+                for item in items:
+                    render.clear(db, item)
+            return None
         if action in ("binding.upsert", "binding.delete"):
             scenes.mutate(state, action, data, self.host.platforms())
             return None
@@ -204,11 +229,38 @@ class Reverse:
                 raise Invalid("payload", "请求格式无效。")
             action = string(request.get("action"), "action", 80, True)
             data = request.get("payload", {})
-            if action not in ("snapshot", "impact", "binding.resolve"):
-                return self.write(request, action, data)
+            if action in ("preview.inspect", "preview.chat"):
+                state = self.store.read()
+                result = await render.preview(
+                    self.host, state, data, action == "preview.chat"
+                )
+                return {
+                    "ok": True,
+                    "data": result,
+                    "version": state["version"],
+                    "error": None,
+                }
+            if action not in (
+                "snapshot",
+                "impact",
+                "binding.resolve",
+                "fusion.inspect",
+            ):
+                answer = self.write(request, action, data)
+                if action == "fusion.rebuild" and not answer["idempotent_replay"]:
+                    for p in answer["data"]["personas"]:
+                        if data.get("persona_id") in (None, p["id"]):
+                            await self.fusion.refresh(p["id"], True)
+                    return await self.dispatch(username, {"action": "snapshot"})
+                return answer
             with self.store.transaction() as (state, db):
                 if action == "snapshot":
                     result = self.snapshot(state, db)
+                elif action == "fusion.inspect":
+                    p = find(state["personas"], data.get("persona_id"))
+                    result = self.fusion.inspect(
+                        state, db, p, render.base_of(p, self.host.bases())
+                    )
                 elif action == "binding.resolve":
                     result = scenes.query(
                         state, scenes.validate_scene(data, self.host.platforms())
@@ -246,13 +298,42 @@ class Reverse:
             pid = scenes.resolve(state["bindings"], scene)
             if not pid:
                 return
+        await self.fusion.refresh(pid)
+        with self.store.transaction() as (state, db):
+            if (
+                self.terminated
+                or not state["settings"]["enabled"]
+                or scenes.resolve(state["bindings"], scene) != pid
+            ):
+                return
             p = find(state["personas"], pid)
-        pairs = [(ex["user"], ex["assistant"]) for ex in p["examples"]]
+            base = render.base_of(p, self.host.bases())
+            cache = self.fusion.inspect(state, db, p, base)
+            output = render.render(p, base, p["growth"]["x"], cache)
+        pairs = [(ex["user"], ex["assistant"]) for ex in output["examples"]]
+
+        def current():
+            if self.terminated:
+                return False
+            latest = self.store.read()
+            if (
+                not latest["settings"]["enabled"]
+                or scenes.resolve(latest["bindings"], scene) != pid
+            ):
+                return False
+            active = find(latest["personas"], pid)
+            return (
+                active["content_revision"] == p["content_revision"]
+                and active["cache_revision"] == p["cache_revision"]
+                and render.base_of(active, self.host.bases()) == base
+            )
+
         await handle_request(
             self.host.context.persona_manager,
             event,
             req,
-            p["body"],
+            output["body"],
             pairs,
             self.diagnose,
+            current,
         )

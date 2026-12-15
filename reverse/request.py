@@ -46,7 +46,7 @@ def scene_target(event):
     return None
 
 
-async def handle_request(manager, event, req, body, pairs, diagnose):
+async def handle_request(manager, event, req, body, pairs, diagnose, current=None):
     original, examples = "", []
     try:
         if req.conversation:
@@ -66,6 +66,8 @@ async def handle_request(manager, event, req, body, pairs, diagnose):
                 )
 
                 original = CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
+        if current and not current():
+            return False
         replace_persona(req, original, examples, body, pairs)
     except Exception:  # noqa: BLE001 - 宿主和第三方插件异常必须阻止混合请求
         # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。

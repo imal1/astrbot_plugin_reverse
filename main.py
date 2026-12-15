@@ -1,5 +1,7 @@
 """反差 · AstrBot 插件入口。"""
 
+import asyncio
+
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import ProviderRequest
 from astrbot.api.star import Star, StarTools
@@ -18,6 +20,8 @@ class ReversePlugin(Star):
         self.context.register_web_api(
             "/astrbot_plugin_reverse/api", self.management, ["POST"], "反差管理"
         )
+
+        self.maintenance = asyncio.create_task(self.service.maintain())
 
     async def management(self):
         response, status = await bridge(self.service, request)
@@ -44,3 +48,7 @@ class ReversePlugin(Star):
 
     async def terminate(self):
         self.service.terminated = True
+        tasks = [self.maintenance, *self.service.fusion.jobs.values()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
