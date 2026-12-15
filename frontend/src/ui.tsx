@@ -106,12 +106,23 @@ export function ImpactList({
   impact: Impact
   personas: { id: string; name: string }[]
 }) {
-  const name = (id: string | null) => personas.find((p) => p.id === id)?.name ?? 'AstrBot 原生设置'
+  const name = (id: string | null) =>
+    id ? (personas.find((p) => p.id === id)?.name ?? '人格已变化，请刷新') : scopeName.native
   return (
     <>
       <b>
         {impact.targets} 个具体绑定 · {impact.rules} 条批量规则
       </b>
+      {!!impact.bulk_rules?.length && (
+        <div className="ruleList">
+          {impact.bulk_rules.map((rule, i) => (
+            <div key={i}>
+              {rule.scope === 'all' ? scopeName.all : rule.platform} · {kindName[rule.chat_type]} →
+              默认使用 {name(rule.after)}
+            </div>
+          ))}
+        </div>
+      )}
       <small>已知场景 {impact.scenes.length} 个，不含未来新增对象。</small>
       <div className="ruleList">
         {impact.scenes.map((s, i) => (

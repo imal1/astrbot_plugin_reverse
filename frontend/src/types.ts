@@ -66,6 +66,12 @@ export type Resolution = {
 }
 export type Impact = {
   impact_id?: string
+  bulk_rules?: {
+    scope: 'platform' | 'all'
+    platform: string
+    chat_type: Scene['chat_type']
+    after: string | null
+  }[]
   scenes: (Scene & { before: string | null; after: string | null; changed: boolean })[]
   targets: number
   rules: number

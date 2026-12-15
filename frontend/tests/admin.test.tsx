@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { ImportDialog } from '../src/Sharing'
+import { ImportDialog, More } from '../src/Sharing'
 import { SettingsPage } from '../src/Settings'
 import { HistoryInit } from '../src/History'
-import type { Snapshot, Draft } from '../src/types'
+import type { Snapshot, Draft, Persona } from '../src/types'
 const scope = { id: 's', name: '允许范围' },
   source = { id: 'r', status: 'available', name: '来源', scopes: [scope] }
 const state = {
@@ -80,6 +80,42 @@ test('历史评估只预览，不同步档位，取消不创建', async () => {
   for (const v of ['52.8%', '43%', '上升']) expect(screen.getByText(v)).toBeTruthy()
   fireEvent.click(screen.getByText('取消'))
   expect(write).not.toHaveBeenCalled()
+})
+test('尚无已知场景也要展示删除后每条批量规则的去向，确认携带预览标识', async () => {
+  const write = vi.fn().mockResolvedValue(state),
+    removed = vi.fn()
+  const p = { id: 'b', name: '乙', growth: { x: 73, h: 78, c: 12, trend: 'flat' } } as Persona
+  mock({
+    impact_id: 'removal',
+    records: 0,
+    targets: 0,
+    rules: 3,
+    scenes: [],
+    bulk_rules: [
+      { scope: 'platform', platform: 'QQ', chat_type: 'group', after: 'a' },
+      { scope: 'platform', platform: '微信', chat_type: 'private', after: null },
+      { scope: 'all', platform: '', chat_type: 'private', after: null },
+    ],
+  })
+  render(
+    <More
+      state={{ ...state, personas: [p, { id: 'a', name: '甲' } as Persona] }}
+      write={write}
+      persona={p}
+      saved={vi.fn()}
+      removed={removed}
+      changed={false}
+    />,
+  )
+  fireEvent.click(screen.getByLabelText('更多操作'))
+  fireEvent.click(screen.getByText('删除人格'))
+  await screen.findByText('确认删除')
+  expect(screen.getByText('QQ · 群聊 → 默认使用 甲')).toBeTruthy()
+  expect(screen.getByText('微信 · 私聊 → 默认使用 AstrBot 原生设置')).toBeTruthy()
+  expect(screen.getByText('全平台 · 私聊 → 默认使用 AstrBot 原生设置')).toBeTruthy()
+  fireEvent.click(screen.getByText('确认删除'))
+  await vi.waitFor(() => expect(removed).toHaveBeenCalledOnce())
+  expect(write).toHaveBeenCalledWith('persona.delete', { persona_id: 'b', impact_id: 'removal' })
 })
 test('彻底清除先列出实际范围，取消保留', async () => {
   const write = vi.fn()
