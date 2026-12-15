@@ -226,9 +226,12 @@ class Evaluation:
                 if s["memory_linkage_enabled"]:
                     from .memory import recall
 
-                    materials = await recall(self.service, event, turns[-1][0], m)
+                    materials, problem = await recall(
+                        self.service, event, turns[-1][0], m
+                    )
                     if not self.active(self.service.store.read(), key):
                         return
+                    self.service.diagnose(problem, "memory")
                     if materials:
                         payload["memories"] = materials
                 async with asyncio.timeout(45):
@@ -254,8 +257,13 @@ class Evaluation:
                     ):
                         return
                     self.commit(db, active[0], key, m, turns, advice)
+                self.service.diagnose(None, ("evaluation", key[0]))
             except Exception:  # noqa: BLE001 - 模型错误不回显原始内容
-                self.service.diagnose("后台养成评估失败，未改变进度。请检查评估模型。")
+                if self.active(self.service.store.read(), key):
+                    self.service.diagnose(
+                        "后台养成评估失败，未改变进度。请检查评估模型。",
+                        ("evaluation", key[0]),
+                    )
 
     def commit(self, db, p, key, m, turns, advice):
         direction, strength, habit, confidence = advice

@@ -69,6 +69,7 @@ def call(api):
                 "binding.upsert",
                 "binding.delete",
                 "growth.set_stage",
+                "growth.update_config",
                 "growth.reset",
                 "persona.delete",
             )

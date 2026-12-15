@@ -6,6 +6,8 @@ from reverse.commands import execute
 def admin(user="admin", group=""):
     e = event(user, group)
     e.is_admin = lambda: True
+    e.should_call_llm = lambda _: None
+    e.set_extra = lambda key, value: None
     return e
 
 
@@ -71,3 +73,15 @@ async def test_group_confirmation_private_only(api, host, call):
     await call("settings.update", {"eval_every_turns": 10})
     assert "成功" not in await execute(api, e, "confirm " + pending.split()[-1])
     assert len((await call())["data"]["bindings"]) == 1
+
+
+async def test_command_not_a_turn(api, call):
+    e = admin()
+    blocked = []
+    e.should_call_llm = blocked.append
+    await call("settings.update", {"command_enabled": False})
+    assert not await execute(api, e, "status")
+    assert blocked == [True]
+    await call("settings.update", {"enabled": False})
+    await execute(api, e, "status")
+    assert blocked == [True]

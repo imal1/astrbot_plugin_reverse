@@ -140,3 +140,20 @@ async def test_influence(person):
         reinforce(current, 1, True, 1)
         changes.append(current["x"])
     assert changes == sorted(set(changes), reverse=True)
+
+
+async def test_config_needs_current_progress_and_preview(call, person, api):
+    action = "growth.update_config"
+    payload = params(person, access_mode="whitelist")
+    req = {
+        "version": api.store.read()["version"],
+        "request_id": "test",
+        "action": action,
+        "payload": payload,
+    }
+    assert not (await api.dispatch("root", req))["ok"]
+    old = (await call("impact", {"action": action, "payload": payload}))["data"]
+    with api.store.transaction(write=True) as (state, _):
+        state["personas"][0]["growth"].update(x=73, progress_revision=2)
+    assert not (await call(action, dict(payload, impact_id=old["impact_id"])))["ok"]
+    assert not (await call("impact", {"action": action, "payload": payload}))["ok"]

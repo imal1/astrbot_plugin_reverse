@@ -110,3 +110,33 @@ async def test_bounds_around_stage(api, bound, call):
     )
     result = await call("persona.duplicate", dict(data, name="副本"))
     assert result["data"]["personas"][-1]["growth"]["initial"]["h"] == 72
+
+
+@pytest.mark.parametrize("same", [True, False])
+async def test_bulk_deletion(call, same):
+    a = (await call("persona.create", {"name": "甲", "body": "a"}))["data"][
+        "selected_id"
+    ]
+    b = (await call("persona.create", {"name": "乙", "body": "b"}))["data"][
+        "selected_id"
+    ]
+    for scope, pid in [("all", b if same else a), ("platform", b)]:
+        assert (
+            await call(
+                "binding.upsert",
+                {
+                    "persona_id": pid,
+                    "scope": scope,
+                    "chat_type": "group",
+                    "platform": "qq",
+                },
+            )
+        )["ok"]
+    detail = (await call("persona.delete_preview", {"persona_id": b}))["data"]
+    assert not detail["scenes"]
+    assert detail["bulk_rules"][-1] == {
+        "scope": "platform",
+        "platform": "qq",
+        "chat_type": "group",
+        "after": None if same else a,
+    }

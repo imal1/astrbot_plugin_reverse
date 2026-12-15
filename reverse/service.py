@@ -47,7 +47,7 @@ class Reverse:
         self.host = host
         self.store = Store(directory, initial_state())
         self.terminated = False
-        self.diagnostics = []
+        self.diagnostics = {}
         self.suggestions = {}
         self.pending = {}
         self.fusion = render.Fusion(self)
@@ -63,13 +63,15 @@ class Reverse:
                 self.evaluation.due(monotonic())
                 self.evaluation.tick(personas.now())
                 await self.fusion.retry()
+                self.diagnose(None, "maintenance")
             except Exception:  # noqa: BLE001 - 后台维护需隔离宿主和存储异常
-                self.diagnose("后台更新失败，将于下一轮重试。")
+                self.diagnose("后台更新失败，将于下一轮重试。", "maintenance")
 
-    def diagnose(self, message):
-        entry = {"status": "error", "message": message}
-        if entry not in self.diagnostics:
-            self.diagnostics.append(entry)
+    def diagnose(self, message, category="request"):
+        if message:
+            self.diagnostics[category] = {"status": "error", "message": message}
+        else:
+            self.diagnostics.pop(category, None)
 
     def authorized(self, username):
         admin = self.host.admin
@@ -124,7 +126,7 @@ class Reverse:
             personas=items,
             bindings=scenes.describe(state),
             host_meta=meta,
-            diagnostics=self.diagnostics.copy(),
+            diagnostics=list(self.diagnostics.values()),
             clear_summary=self.summary(state, db),
         )
 
@@ -251,6 +253,16 @@ class Reverse:
         if action == "persona.delete":
             selected = pid
             growth = find(state["personas"], pid)["growth"]
+            details["bulk_rules"] = [
+                {
+                    "scope": r["scope"],
+                    "platform": r["platform"],
+                    "chat_type": r["chat_type"],
+                    "after": scenes.resolve(changed["bindings"], r),
+                }
+                for r in rules
+                if r["scope"] != "target"
+            ]
             details["progress"] = growth
         elif selected:
             growth = find(changed["personas"], selected)["growth"]
@@ -298,6 +310,7 @@ class Reverse:
                     "binding.upsert",
                     "binding.delete",
                     "growth.set_stage",
+                    "growth.update_config",
                     "growth.reset",
                     "persona.delete",
                 ) or ("impact_id" in data and action != "data.clear_all"):
@@ -379,6 +392,11 @@ class Reverse:
                 if not answer["idempotent_replay"]:
                     self.suggestions.clear()
                     self.pending.clear()
+                    if not answer["data"]["settings"]["memory_linkage_enabled"]:
+                        self.diagnose(None, "memory")
+                    if action == "persona.delete":
+                        self.diagnose(None, ("evaluation", data["persona_id"]))
+                    answer["data"]["diagnostics"] = list(self.diagnostics.values())
                 if action == "data.clear_all" and not answer["idempotent_replay"]:
                     self.evaluation.last.clear()
                     self.diagnostics.clear()
@@ -442,7 +460,11 @@ class Reverse:
         from .request import handle_request, scene_from
 
         scene = scene_from(event)
-        if self.terminated or not scene:
+        if (
+            self.terminated
+            or not scene
+            or event.get_extra("astrbot_plugin_reverse.command")
+        ):
             return
         with self.store.transaction(write=True) as (state, _):
             if not state["settings"]["enabled"]:
@@ -470,7 +492,7 @@ class Reverse:
                 self.evaluation.tag(event, latest, p, scene, base)
             return output["body"], pairs
 
-        await handle_request(
+        applied = await handle_request(
             self.host.context.persona_manager,
             event,
             req,
@@ -479,3 +501,5 @@ class Reverse:
             self.diagnose,
             current,
         )
+        if applied:
+            self.diagnose(None)

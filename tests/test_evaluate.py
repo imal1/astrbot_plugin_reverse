@@ -141,3 +141,27 @@ async def test_idle_chat_does_not_reset_time(api, host, call, active, monkeypatc
     assert (await call())["data"]["personas"][0]["growth"]["x"] == pytest.approx(
         69.18378914
     )
+
+
+@pytest.mark.parametrize("clear", [True, False])
+async def test_evaluation_diagnostic_lifecycle(api, call, active, host, clear):
+    await call("settings.update", {"eval_every_turns": 1})
+    future = asyncio.Future()
+    host.results.extend([future, ANSWER])
+    await turn(api, 1)
+    await asyncio.sleep(0)
+    if clear:
+        info = (await call("data.clear_preview"))["data"]
+        assert (
+            await call(
+                "data.clear_all",
+                {"confirm_text": "CLEAR_ALL", "impact_id": info["impact_id"]},
+            )
+        )["ok"]
+    future.set_exception(TimeoutError())
+    await api.evaluation.wait()
+    if not clear:
+        assert (await call())["data"]["diagnostics"]
+        await turn(api, 2)
+        await api.evaluation.wait()
+    assert not (await call())["data"]["diagnostics"]

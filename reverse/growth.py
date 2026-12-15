@@ -165,6 +165,7 @@ def record(
 def edit(db, p, data, action, base, platforms):
     g = p["growth"]
     before = progress(g)
+    check_revision(data.get("progress_revision"), g["progress_revision"])
     if action == "growth.update_config":
         check_revision(data.get("content_revision"), p["content_revision"])
         previous = g["completion_active"]
@@ -191,9 +192,12 @@ def edit(db, p, data, action, base, platforms):
             for k in ("x", "h"):
                 g[k] = bound(g, g[k])
             event = "重置养成"
-        g.update(trend_velocity=0, last_time_tick_at=now(), reinforcement=0)
+        g.update(
+            trend_velocity={"up": 1, "down": -1, "flat": 0}[g["trend"]],
+            last_time_tick_at=now(),
+            reinforcement=0,
+        )
         protect(g, reset=True)
-    check_revision(data.get("progress_revision"), g["progress_revision"])
     record(db, p, before, event, "管理员调整了" + event)
 
 

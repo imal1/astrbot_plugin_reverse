@@ -165,6 +165,12 @@ async def test_history_authorized_once(call, host):
     assert not (await call("memory.history_init_confirm", payload))["ok"]
     p = result["data"]["personas"][0]
     assert p["growth"]["initial"] == SUGGESTION and not p["growth"]["completion_active"]
+    after = await call("growth.reset", {"persona_id": p["id"], "progress_revision": 1})
+    assert (
+        after["data"]["personas"][0]["growth"]["trend_velocity"]
+        == p["growth"]["trend_velocity"]
+        == 1
+    )
     assert (
         not result["data"]["bindings"]
         and len((await call())["data"]["personas"]) == 1

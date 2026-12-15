@@ -66,7 +66,12 @@ async def execute(service, event, line):
         return
     with service.store.transaction(write=True) as (state, _):
         settings = state["settings"]
-        if not settings["command_enabled"] or not settings["enabled"]:
+        if not settings["enabled"]:
+            return
+        # 4.30 的 call_llm=True 表示已有处理程序接管，阻止宿主的默认模型请求。
+        event.should_call_llm(True)
+        event.set_extra("astrbot_plugin_reverse.command", True)
+        if not settings["command_enabled"]:
             return
         try:
             scenes.validate_scene(scene, service.host.platforms())
