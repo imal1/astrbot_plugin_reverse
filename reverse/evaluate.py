@@ -249,6 +249,10 @@ class Evaluation:
         direction, strength, habit, confidence = advice
         g = p["growth"]
         before = growth.progress(g)
+        growth.advance(g, now())
+        if before != growth.progress(g):
+            growth.record(db, p, before, "时间演变", "趋势延续与习惯回归", "现实时间")
+            before = growth.progress(g)
         marker = digest([q.strip() for q, _ in turns])
         prev, n = self.last.get(key, (None, 0))
         n = n + 1 if marker == prev else 1
@@ -256,7 +260,6 @@ class Evaluation:
         factor = growth.weight(g, m) * len({q for q, _ in turns}) / len(turns) / n**0.5
         signal = {"up": 1, "down": -1, "flat": 0}[direction] * strength * confidence
         growth.reinforce(g, signal, habit, factor)
-        g["last_time_tick_at"] = now()
         source = f"{m['platform_instance_id']} · {'群' if m['chat_type'] == 'group' else '私聊'} {m['target_id']}"
         reason = (
             "互动未产生有效变化"

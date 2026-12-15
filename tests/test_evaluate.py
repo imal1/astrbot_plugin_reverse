@@ -54,7 +54,7 @@ async def test_idle_and_dedupe(api, host, call, active):
     assert len(host.calls) == 3
     first, second = [c[2] for c in host.calls[1:]]
     assert "互动A" in first and "互动B" not in first and "互动A" not in second
-    result = await call("growth.logs", {"persona_id": active})
+    result = await call("growth.logs", {"persona_id": active, "event_type": "互动评估"})
     assert len(result["data"]["records"]) == 2 and "禁止记录原文" not in str(result)
     assert (await call())["data"]["personas"][0]["growth"]["x"] > 70
     assert "互动A".encode() not in api.store.path.read_bytes()
@@ -128,3 +128,16 @@ async def test_decision_and_ticks(api, call, host, bound):
     assert (await call())["data"]["personas"][0]["growth"]["progress_revision"] == g[
         "progress_revision"
     ] + 1
+
+
+async def test_idle_chat_does_not_reset_time(api, host, call, active, monkeypatch):
+    assert (await call("settings.update", {"eval_every_turns": 1}))["ok"]
+    with api.store.transaction(write=True) as (state, _):
+        state["personas"][0]["growth"].update(h=50, last_time_tick_at=0)
+    monkeypatch.setattr("reverse.evaluate.now", lambda: 3600000)
+    host.results.append(json.dumps(dict(json.loads(ANSWER), relevant=False)))
+    await turn(api, 1)
+    await api.evaluation.wait()
+    assert (await call())["data"]["personas"][0]["growth"]["x"] == pytest.approx(
+        69.18378914
+    )
