@@ -63,13 +63,21 @@ export function App() {
       if (ticket === snapshotRequest.current) setError(failure(e))
     }
   }
-  async function syncGrowth(personaId: string, draftBaseId?: string | null) {
+  async function syncGrowth(
+    personaId: string,
+    draftBaseId?: string | null,
+    requireBase = draftBaseId === undefined,
+  ) {
     const ticket = ++snapshotRequest.current
     const result = await request<Snapshot>('snapshot')
     if (ticket !== snapshotRequest.current) throw new Error('页面已变化，请重新同步。')
     const persona = result.personas.find((p) => p.id === personaId)
-    const baseId = draftBaseId ?? persona?.base_persona_id
-    if (!persona || !result.host_meta.base_personas.some((b) => b.id === baseId))
+    const baseId = draftBaseId === undefined ? persona?.base_persona_id : draftBaseId
+    const needsBase = requireBase || (Boolean(baseId) && baseId !== persona?.base_persona_id)
+    if (
+      !persona ||
+      (needsBase && (!baseId || !result.host_meta.base_personas.some((b) => b.id === baseId)))
+    )
       throw new Error('人格或基础人格已不可用。草稿已保留，请核对后再试。')
     setId(personaId)
     setState(result)

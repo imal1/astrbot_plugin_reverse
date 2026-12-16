@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { App } from '../src/App'
 import { Preview } from '../src/Preview'
@@ -114,6 +114,279 @@ test.each(['impact', 'growth.set_stage'])(
     })
   },
 )
+test.each([
+  ['带基础人格', 'b'],
+  ['独立人格', null],
+] as const)(
+  '编辑页普通保存（%s）遇冲突可同步并核对差异，取消与未勾选不覆盖，保存不改档位和进度',
+  async (_, baseId) => {
+    const initial = {
+      ...p,
+      base_persona_id: baseId,
+      fixed_settings: '初始固定设定',
+      growth: {
+        ...p.growth,
+        x: 73.6,
+        h: 68.4,
+        c: 25,
+        trend: 'flat',
+        progress_revision: 3,
+        enabled: Boolean(baseId),
+      },
+    } as Persona
+    const current = {
+      ...initial,
+      body: '其他管理员的正文',
+      fixed_settings: '并发固定设定',
+      content_revision: 10,
+    } as Persona
+    const newer = {
+      ...current,
+      body: '第三次并发的正文',
+      content_revision: 11,
+    } as Persona
+    const saved = {
+      ...newer,
+      body: '本地正文',
+      fixed_settings: '初始固定设定',
+      content_revision: 12,
+    } as Persona
+    let serverVersion = 1
+    let serverPersona = initial
+    const snapshot = (version: number, persona: Persona) => ({
+      ok: true,
+      data: {
+        version,
+        selected_id: persona.id,
+        settings: { enabled: true },
+        diagnostics: [],
+        bindings: [],
+        personas: [persona],
+        host_meta: {
+          base_personas: baseId ? [{ id: 'b', name: '原生基础', body: '原', examples: [] }] : [],
+        },
+      },
+    })
+    const apiPost = vi.fn(async (_, req) => {
+      if (req.action === 'snapshot') return snapshot(serverVersion, serverPersona)
+      if (req.action === 'persona.update') {
+        if (req.version === 1) {
+          serverVersion = 2
+          serverPersona = current
+          return { ok: false, error: { code: 'version_conflict', field: 'version' } }
+        }
+        if (req.version === 2) {
+          serverVersion = 3
+          serverPersona = newer
+          return { ok: false, error: { code: 'version_conflict', field: 'version' } }
+        }
+        if (req.version === 3 && req.payload.content_revision === 11) {
+          serverVersion = 4
+          serverPersona = saved
+          return snapshot(4, saved)
+        }
+        return { ok: false, error: { code: 'version_conflict', field: 'version' } }
+      }
+      return { ok: false, error: { message: 'unexpected action ' + req.action } }
+    })
+    vi.stubGlobal('AstrBotPluginView', { apiPost, ready: async () => {} })
+    vi.stubGlobal('scrollTo', vi.fn())
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: '编辑' }))
+    fireEvent.change(screen.getByLabelText(/反差人格正文/), { target: { value: '本地正文' } })
+    click('保存更改')
+    const confirm = () => screen.findByRole('button', { name: '确认保存' })
+    fireEvent.click(await confirm())
+    await screen.findByRole('button', { name: '同步最新数据并核对' })
+    expect(screen.getByText(/已保留人格草稿。/)).toBeTruthy()
+    click('取消')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByDisplayValue('本地正文')).toBeTruthy()
+    const writes = () => apiPost.mock.calls.filter(([, r]) => r.action === 'persona.update')
+    expect(writes()).toHaveLength(1)
+    click('保存更改')
+    fireEvent.click(await confirm())
+    fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并核对' }))
+    const retry = await confirm()
+    expect(writes()).toHaveLength(2)
+    expect(apiPost.mock.calls.filter(([, r]) => r.action === 'snapshot')).toHaveLength(2)
+    expect(apiPost.mock.calls.filter(([, r]) => r.action === 'impact')).toHaveLength(0)
+    expect(apiPost.mock.calls.filter(([, r]) => r.action === 'growth.set_stage')).toHaveLength(0)
+    expect(screen.getByDisplayValue('本地正文')).toBeTruthy()
+    expect(screen.getByText(/其他管理员的正文/)).toBeTruthy()
+    expect(screen.getByText(/并发固定设定/)).toBeTruthy()
+    if (baseId) {
+      expect((screen.getByLabelText('反差档位') as HTMLSelectElement).value).toBe('')
+      expect(screen.getByText(/保留当前.*73\.6%/)).toBeTruthy()
+    }
+    fireEvent.click(retry)
+    await screen.findByText('请先核对最新配置。')
+    expect(writes()).toHaveLength(2)
+    click('取消')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(writes()).toHaveLength(2)
+    expect(screen.getByDisplayValue('本地正文')).toBeTruthy()
+    click('保存更改')
+    const retryAfterCancel = await confirm()
+    expect(screen.getByText(/其他管理员的正文/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: /已核对/ }))
+    // 勾选后再次遭遇连续冲突，再次同步后必须重置勾选状态并展示最新差异
+    fireEvent.click(retryAfterCancel)
+    fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并核对' }))
+    const retrySecond = await confirm()
+    expect(screen.getByText(/第三次并发的正文/)).toBeTruthy()
+    expect((screen.getByRole('checkbox', { name: /已核对/ }) as HTMLInputElement).checked).toBe(
+      false,
+    )
+    fireEvent.click(retrySecond)
+    await screen.findByText('请先核对最新配置。')
+    expect(writes()).toHaveLength(3)
+    fireEvent.click(screen.getByRole('checkbox', { name: /已核对/ }))
+    fireEvent.click(retrySecond)
+    await screen.findByText('操作已成功保存')
+    expect(writes()).toHaveLength(4)
+    const finalWrite = writes().at(-1)?.[1]
+    expect(finalWrite).toMatchObject({
+      version: 3,
+      action: 'persona.update',
+      payload: {
+        id: 'p',
+        body: '本地正文',
+        base_persona_id: baseId,
+        content_revision: 11,
+      },
+    })
+    expect(finalWrite.payload).not.toHaveProperty('stage')
+    expect(finalWrite.payload).not.toHaveProperty('growth')
+    expect(finalWrite.payload).not.toHaveProperty('progress_revision')
+    expect(finalWrite.payload).not.toHaveProperty('impact_id')
+    if (baseId) {
+      expect((screen.getByLabelText('反差档位') as HTMLSelectElement).value).toBe('')
+      expect(screen.getByText(/保留当前.*73\.6%/)).toBeTruthy()
+    }
+  },
+)
+test('草稿切独立与已有失效基础人格普通编辑可同步，切向失效基础人格或选档仍拒绝同步', async () => {
+  const makeApi = (initialBase: string | null, latestBase: string | null) => {
+    const initial = { ...p, base_persona_id: initialBase, content_revision: 9 } as Persona
+    const latest = {
+      ...initial,
+      base_persona_id: latestBase,
+      body: '其他管理员的正文',
+      content_revision: 10,
+    } as Persona
+    let conflicted = false
+    return vi.fn(async (_, req) => {
+      if (req.action === 'snapshot') {
+        return {
+          ok: true,
+          data: {
+            version: conflicted ? 2 : 1,
+            settings: { enabled: true },
+            diagnostics: [],
+            bindings: [],
+            personas: [conflicted ? latest : initial],
+            host_meta: {
+              base_personas: conflicted
+                ? []
+                : [{ id: 'b', name: '原生基础', body: '原', examples: [] }],
+            },
+          },
+        }
+      }
+      if (req.action === 'persona.update' && req.version !== 2) {
+        conflicted = true
+        return { ok: false, error: { code: 'version_conflict', field: 'version' } }
+      }
+      if (req.action === 'impact') {
+        conflicted = true
+        return { ok: false, error: { code: 'version_conflict', field: 'version' } }
+      }
+      return {
+        ok: true,
+        data: {
+          version: 3,
+          selected_id: 'p',
+          settings: { enabled: true },
+          diagnostics: [],
+          bindings: [],
+          personas: [{ ...latest, ...req.payload, content_revision: 11 }],
+          host_meta: { base_personas: [] },
+        },
+      }
+    })
+  }
+  vi.stubGlobal('scrollTo', vi.fn())
+
+  // 1. 原引用基础人格 b 已失效，但草稿已切为独立人格，允许同步并展示差异
+  const apiStandalone = makeApi('b', 'b')
+  vi.stubGlobal('AstrBotPluginView', { apiPost: apiStandalone, ready: async () => {} })
+  const first = render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '编辑' }))
+  fireEvent.change(screen.getByLabelText(/基础人格/), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText(/反差人格正文/), { target: { value: '独立草稿' } })
+  click('保存更改')
+  fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
+  fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并核对' }))
+  const retry = await screen.findByRole('button', { name: '确认保存' })
+  expect(screen.getByText(/其他管理员的正文/)).toBeTruthy()
+  expect(screen.getByText(/本地草稿\s+独立使用/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('checkbox', { name: /已核对/ }))
+  fireEvent.click(retry)
+  await screen.findByText('操作已成功保存')
+  const writes = apiStandalone.mock.calls.filter(([, r]) => r.action === 'persona.update')
+  expect(writes.at(-1)?.[1]).toMatchObject({
+    version: 2,
+    payload: { id: 'p', body: '独立草稿', base_persona_id: null, content_revision: 10 },
+  })
+  first.unmount()
+
+  // 2. 已有基础人格 b 失效，普通编辑未改动引用（对齐 validation.py:67），仍可同步核对并保存
+  const apiKeepBroken = makeApi('b', 'b')
+  vi.stubGlobal('AstrBotPluginView', { apiPost: apiKeepBroken, ready: async () => {} })
+  const second = render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '编辑' }))
+  fireEvent.change(screen.getByLabelText(/反差人格正文/), { target: { value: '未改引用正文' } })
+  click('保存更改')
+  fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
+  fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并核对' }))
+  const retryBroken = await screen.findByRole('button', { name: '确认保存' })
+  expect(screen.getByText(/其他管理员的正文/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('checkbox', { name: /已核对/ }))
+  fireEvent.click(retryBroken)
+  await screen.findByText('操作已成功保存')
+  second.unmount()
+
+  // 3. 草稿切换引用到已失效的基础人格 b，拒绝同步并保留草稿
+  const apiSwitchBroken = makeApi(null, null)
+  vi.stubGlobal('AstrBotPluginView', { apiPost: apiSwitchBroken, ready: async () => {} })
+  const third = render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '编辑' }))
+  fireEvent.change(screen.getByLabelText(/基础人格/), { target: { value: 'b' } })
+  fireEvent.change(screen.getByLabelText(/反差人格正文/), { target: { value: '切换失效引用' } })
+  click('保存更改')
+  fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
+  fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并核对' }))
+  await screen.findByText('人格或基础人格已不可用。草稿已保留，请核对后再试。')
+  click('取消')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByDisplayValue('切换失效引用')).toBeTruthy()
+  third.unmount()
+
+  // 4. 选档保存（需要有效基础人格）遇基础人格失效，拒绝同步并保留草稿
+  const apiStageBroken = makeApi('b', 'b')
+  vi.stubGlobal('AstrBotPluginView', { apiPost: apiStageBroken, ready: async () => {} })
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '编辑' }))
+  fireEvent.change(screen.getByLabelText(/反差人格正文/), { target: { value: '选档失效正文' } })
+  fireEvent.change(screen.getByLabelText('反差档位'), { target: { value: 'full' } })
+  click('保存更改')
+  fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并重新预览' }))
+  await screen.findByText('人格或基础人格已不可用。草稿已保留，请核对后再试。')
+  click('取消')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByDisplayValue('选档失效正文')).toBeTruthy()
+})
 test('反差人格独立使用时禁用对话示例，仍可核对并重新启用已有问答', async () => {
   const write = vi.fn().mockResolvedValue({})
   const examples = [{ user: '提问', assistant: '回答' }]

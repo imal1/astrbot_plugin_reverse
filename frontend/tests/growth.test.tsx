@@ -231,6 +231,41 @@ test('确认时进度越界可同步后调整范围，不能跳过校验重试�
   expect(screen.getByDisplayValue('93')).toBeTruthy()
 })
 
+test('养成页同步时若服务端已改为独立人格仍拒绝覆盖并保留草稿', async () => {
+  const initial = {
+    ...state,
+    version: 3,
+    settings: { enabled: true },
+    diagnostics: [],
+    personas: [persona],
+  }
+  const standalone = {
+    ...initial,
+    version: 4,
+    personas: [{ ...persona, base_persona_id: null, content_revision: 3 }],
+  }
+  let conflicted = false
+  const apiPost = vi.fn(async (_, { action }) => {
+    if (action === 'snapshot') return { ok: true, data: conflicted ? standalone : initial }
+    if (action === 'impact') {
+      conflicted = true
+      return { ok: false, error: { code: 'version_conflict', field: 'version' } }
+    }
+    return { ok: true, data: { records: [] } }
+  })
+  vi.stubGlobal('AstrBotPluginView', { apiPost, ready: async () => {} })
+  vi.stubGlobal('scrollTo', vi.fn())
+  render(<App />)
+  fireEvent.click(await screen.findByText('反差养成', { selector: 'button' }))
+  fireEvent.change(screen.getByLabelText('养成引导'), { target: { value: '保留养成草稿' } })
+  fireEvent.click(screen.getByText('保存演变规则'))
+  fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并重新预览' }))
+  await screen.findByText('人格或基础人格已不可用。草稿已保留，请核对后再试。')
+  fireEvent.click(screen.getByText('取消'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByDisplayValue('保留养成草稿')).toBeTruthy()
+})
+
 test('聚合时间段与互动分开展示，百分比去尾零，图表保留原始精度', async () => {
   const api = mock()
   const entry = {

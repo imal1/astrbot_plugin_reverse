@@ -11,7 +11,7 @@ import type { Draft, Persona, Snapshot, Write, Stage, Impact } from './types'
 
 type Props = {
   growth?: () => void
-  sync?: (id: string, baseId: string | null) => Promise<Persona>
+  sync?: (id: string, baseId: string | null, requireBase?: boolean) => Promise<Persona>
   removed?: () => void
   persona?: Persona
   state?: Snapshot
@@ -100,7 +100,7 @@ export function Editor({
     return stage ? { ...data, stage } : data
   }
   function recover(error: unknown) {
-    if (!sync || !p || !stage || (error as { code?: string } | null)?.code !== 'version_conflict')
+    if (!sync || !p || (error as { code?: string } | null)?.code !== 'version_conflict')
       return false
     setConfirm(false)
     setConflict(true)
@@ -313,15 +313,18 @@ export function Editor({
       {conflict && p && sync && (
         <Modal
           title="配置或进度已更新"
-          label="同步最新数据并重新预览"
+          label={stage ? '同步最新数据并重新预览' : '同步最新数据并核对'}
           close={() => setConflict(false)}
           confirm={async () => {
-            const current = await sync(p.id, draft.base_persona_id)
+            const current = await sync(p.id, draft.base_persona_id, Boolean(stage))
             setConflict(false)
             await review(current)
           }}
         >
-          <p role="alert">已保留人格草稿和所选档位。同步后请核对最新状态，再确认保存。</p>
+          <p role="alert">
+            {stage ? '已保留人格草稿和所选档位。' : '已保留人格草稿。'}
+            同步后请核对最新状态，再确认保存。
+          </p>
         </Modal>
       )}
       {confirm && (
