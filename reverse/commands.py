@@ -5,6 +5,7 @@ from time import monotonic
 from uuid import uuid4
 
 from . import scenes
+from .growth import percent
 from .request import scene_from
 from .validation import Invalid, find
 
@@ -38,6 +39,10 @@ def plan(state, scene, op, arg):
     return "fusion.rebuild", {"persona_id": pid}
 
 
+def progress_text(g):
+    return f"反差 {percent(g['x'])}，习惯 {percent(g['h'])}，固化 {percent(g['c'])}"
+
+
 def preview(state, scene, op, payload, impact):
     def name(pid):
         return find(state["personas"], pid)["name"] if pid else "原生设置"
@@ -55,7 +60,7 @@ def preview(state, scene, op, payload, impact):
         return detail + "将刷新正式融合。"
     g = impact["progress"]
     trend = {"up": "上升", "flat": "平稳", "down": "下降"}[g["trend"]]
-    return detail + f"重置后反差 {g['x']}%，习惯 {g['h']}%，固化 {g['c']}%，{trend}。"
+    return detail + f"重置后{progress_text(g)}，{trend}。"
 
 
 async def execute(service, event, line):
@@ -131,11 +136,7 @@ async def execute(service, event, line):
             return status
         p = find(state["personas"], pid)
         g = p["growth"]
-        return (
-            status
-            + p["name"]
-            + (f" 反差 {g['x']}%，习惯 {g['h']}%，固化 {g['c']}%。" if op else "")
-        )
+        return status + p["name"] + (f" {progress_text(g)}。" if op else "")
     if op == "cancel":
         pending.pop(owner, None)
         return "已取消。"

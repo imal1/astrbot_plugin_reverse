@@ -50,6 +50,22 @@ async def test_preview(call, host, mode, counts):
     assert len(host.calls) == 1
 
 
+async def test_standalone_disabled_examples(api, call, host):
+    draft = dict(DRAFT, base_persona_id=None, example_mode="disabled")
+    preview = (await call("preview.inspect", {"draft": draft}))["data"]
+    assert preview["examples"] == [] and preview["reverse_count"] == 0
+    host.context = Obj(persona_manager=None)
+    p = (await call("persona.create", draft))["data"]["personas"][0]
+    assert p["examples"] == draft["examples"]
+    await call(
+        "binding.upsert", {"persona_id": p["id"], "scope": "all", "chat_type": "group"}
+    )
+    request = req()
+    await api.apply(event(), request)
+    assert draft["body"] in request.system_prompt and request.contexts == []
+    assert not host.calls
+
+
 @pytest.fixture
 async def bound(call, host):
     host.context = Obj(persona_manager=None)

@@ -108,6 +108,12 @@ async def test_bounds_around_stage(api, bound, call):
     assert (
         preview["data"]["growth"]["x"] == 72 and "72%" in preview["data"]["warnings"][0]
     )
+    fractional = json.loads(raw)
+    fractional["growth"]["min_degree"] = 72.123456
+    adjusted = (await call("persona.import_preview", {"text": json.dumps(fractional)}))[
+        "data"
+    ]
+    assert "72.12%" in adjusted["warnings"][0] and adjusted["growth"]["x"] == 72.123456
     result = await call("persona.duplicate", dict(data, name="副本"))
     assert result["data"]["personas"][-1]["growth"]["initial"]["h"] == 72
 

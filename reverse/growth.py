@@ -2,11 +2,18 @@
 
 import json
 import math
+from decimal import ROUND_HALF_UP, Decimal
 
 from .personas import check_revision, now
 from .validation import STAGES, Invalid, choice, string
 
 DIFFICULTY = {"very_easy": 2, "easy": 1.5, "normal": 1, "hard": 0.65, "very_hard": 0.35}
+
+
+def percent(value):
+    # 与管理页 Number(value.toFixed(2)) 一致，只在展示时舍入。
+    rounded = Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return format(rounded.normalize(), "f") + "%"
 
 
 def number(value, key, low=0, high=math.inf):
@@ -165,7 +172,11 @@ def record(
 def edit(db, p, data, action, base, platforms):
     g = p["growth"]
     before = progress(g)
-    check_revision(data.get("progress_revision"), g["progress_revision"])
+    if action != "growth.update_config" or (
+        data.get("protection_enabled", g["protection_enabled"])
+        != g["protection_enabled"]
+    ):
+        check_revision(data.get("progress_revision"), g["progress_revision"])
     if action == "growth.update_config":
         check_revision(data.get("content_revision"), p["content_revision"])
         previous = g["completion_active"]
@@ -204,6 +215,7 @@ def edit(db, p, data, action, base, platforms):
 def logs(db, p, data):
     limit = choice(data.get("limit", 14), "limit", (7, 14, 30, 50))
     records = []
+    last_tick = None
     sources = set()
     events = set()
     for (raw,) in db.execute(
@@ -213,11 +225,34 @@ def logs(db, p, data):
         row = json.loads(raw)
         sources.add(row["source"])
         events.add(row["event_type"])
-        if len(records) < limit and all(
+        if len(records) >= limit and last_tick is None:
+            continue
+        if not all(
             data.get(k) in (None, "", "all", row[k])
             for k in ("source", "event_type", "direction")
         ):
+            last_tick = None
+            continue
+        # 倒序合并，保留最新终点。被筛掉的行也会中断连续区间。
+        tick = row["event_type"] == "时间演变"
+        if (
+            tick
+            and last_tick is not None
+            and last_tick["completion_active"] == row["completion_active"]
+        ):
+            delta = round(last_tick["after"]["x"] - row["before"]["x"], 8)
+            last_tick.update(
+                before=row["before"],
+                start_timestamp=row["timestamp"],
+                count=last_tick.get("count", 1) + 1,
+                delta=delta,
+                direction=direction(delta),
+            )
+        elif len(records) < limit:
             records.append(row)
+            last_tick = row if tick else None
+        else:
+            last_tick = None
     return {
         "records": records,
         "sources": sorted(sources),

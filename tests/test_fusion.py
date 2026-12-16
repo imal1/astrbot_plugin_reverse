@@ -53,6 +53,19 @@ async def test_blend_instructions_and_invalid_model():
     async def generate(model, system, prompt, contexts):
         assert "73.6" in prompt and "冲突" in system and contexts == []
         assert "固定" in prompt and "温柔" in prompt and "冷淡" in prompt
+        assert all(
+            word in system
+            for word in (
+                "可复用",
+                "外貌",
+                "性别",
+                "舞台动作",
+                "剧情",
+                "旁白",
+                "格式",
+                "句数",
+            )
+        )
         return "目前反差程度73.6%"
 
     with pytest.raises(ValueError):

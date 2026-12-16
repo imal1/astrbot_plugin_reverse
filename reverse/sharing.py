@@ -46,7 +46,9 @@ def preview(raw):
     warnings = (
         []
         if start == g["x"]
-        else [f"代表档位超出养成范围，初始反差程度与习惯值均调整为 {start}%。"]
+        else [
+            f"代表档位超出养成范围，初始反差程度与习惯值均调整为 {growth.percent(start)}。"
+        ]
     )
     g.update(x=start, h=start)
     growth.protect(g, reset=True)

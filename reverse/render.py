@@ -24,11 +24,7 @@ def render(p, base, x, cache):
         ratio = 100
     original = [dict(ex, source="base") for ex in base["examples"]] if base else []
     own = [dict(ex, source="reverse") for ex in p["examples"]]
-    pairs = (
-        []
-        if mode == "disabled" and p["base_persona_id"]
-        else select_pairs(original, own, ratio)
-    )
+    pairs = [] if mode == "disabled" else select_pairs(original, own, ratio)
     n = sum(pair["source"] == "base" for pair in pairs)
     body = cache.get("text") or p["body"]
     if p["fixed_settings"]:

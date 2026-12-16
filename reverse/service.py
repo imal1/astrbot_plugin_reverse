@@ -270,7 +270,8 @@ class Reverse:
                 progress=growth, completion_active=growth["completion_active"]
             )
         summary = {k: v for k, v in details.items() if k not in ("progress", "records")}
-        if selected:
+        # 普通配置依据最新进度重验范围，保护开关另由 growth.edit 校验进度版本。
+        if selected and action != "growth.update_config":
             summary["progress"] = {
                 k: growth[k] for k in ("x", "h", "c", "trend", "progress_revision")
             }

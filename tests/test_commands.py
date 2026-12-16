@@ -46,6 +46,20 @@ async def test_private_admin(api, call):
     assert not await execute(api, e, "status")
 
 
+async def test_progress_display_keeps_precision(api, call):
+    await call("persona.create", {"name": "甲", "body": "正文"})
+    e = admin()
+    token = (await execute(api, e, "bind 甲")).split()[-1]
+    assert "成功" in await execute(api, e, "confirm " + token)
+    with api.store.transaction(write=True) as (state, _):
+        g = state["personas"][0]["growth"]
+        g.update(x=93.578421, h=91.10, c=40.0, completion_active=False)
+        g["initial"].update(x=72.12345, h=80.0, c=4.10)
+    assert "反差 93.58%，习惯 91.1%，固化 40%" in await execute(api, e, "status")
+    assert "反差 72.12%，习惯 80%，固化 4.1%" in await execute(api, e, "reset")
+    assert (await call())["data"]["personas"][0]["growth"] == g
+
+
 async def test_group_confirmation_private_only(api, host, call):
     await call("persona.create", {"name": "私密", "body": "正文"})
     g = admin(group="123")
