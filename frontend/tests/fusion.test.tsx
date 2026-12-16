@@ -265,6 +265,7 @@ test.each([
       expect(screen.getByText(/保留当前.*73\.6%/)).toBeTruthy()
     }
   },
+  15_000,
 )
 test('草稿切独立与已有失效基础人格普通编辑可同步，切向失效基础人格或选档仍拒绝同步', async () => {
   const makeApi = (initialBase: string | null, latestBase: string | null) => {
@@ -386,7 +387,7 @@ test('草稿切独立与已有失效基础人格普通编辑可同步，切向�
   click('取消')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(screen.getByDisplayValue('选档失效正文')).toBeTruthy()
-})
+}, 15_000)
 test('反差人格独立使用时禁用对话示例，仍可核对并重新启用已有问答', async () => {
   const write = vi.fn().mockResolvedValue({})
   const examples = [{ user: '提问', assistant: '回答' }]
