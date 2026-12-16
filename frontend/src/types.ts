@@ -128,6 +128,8 @@ export type Snapshot = {
 }
 export type LogEntry = {
   timestamp: number
+  start_timestamp?: number
+  count?: number
   source: string
   target: string
   event_type: string

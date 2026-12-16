@@ -63,6 +63,19 @@ export function App() {
       if (ticket === snapshotRequest.current) setError(failure(e))
     }
   }
+  async function syncGrowth(personaId: string, draftBaseId?: string | null) {
+    const ticket = ++snapshotRequest.current
+    const result = await request<Snapshot>('snapshot')
+    if (ticket !== snapshotRequest.current) throw new Error('页面已变化，请重新同步。')
+    const persona = result.personas.find((p) => p.id === personaId)
+    const baseId = draftBaseId ?? persona?.base_persona_id
+    if (!persona || !result.host_meta.base_personas.some((b) => b.id === baseId))
+      throw new Error('人格或基础人格已不可用。草稿已保留，请核对后再试。')
+    setId(personaId)
+    setState(result)
+    setError('')
+    return persona
+  }
   useEffect(() => {
     void load()
   }, [])
@@ -236,7 +249,8 @@ export function App() {
           {page === 0 &&
             (editing ? (
               <Editor
-                key={id + ':' + selected?.content_revision}
+                key={id}
+                sync={syncGrowth}
                 state={state}
                 persona={selected}
                 scope={range(state.bindings, id)}
@@ -300,6 +314,7 @@ export function App() {
                   key={current.id}
                   state={state}
                   persona={current}
+                  sync={syncGrowth}
                   write={write}
                   dirty={trackDraft}
                   open={open}

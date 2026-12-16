@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import type { Draft, Base, Stage, Persona, Write } from './types'
-import { count, Modal } from './ui'
+import { count, Modal, percent } from './ui'
 export const stages = {
   subtle: ['若隐若现', 10, '偶尔流露另一面'],
   emerging: ['初露端倪', 30, '特定话题明显变化'],
@@ -43,7 +43,7 @@ export function Cache({ persona: p, write }: { persona: Persona; write?: Write }
         <span className={'tag ' + (c.last_error ? 'amber' : '')}>
           {status[c.status]} · {sources[c.source]}
         </span>
-        {c.fused_x != null && <small>生成时 {c.fused_x}%</small>}
+        {c.fused_x != null && <small>生成时 {percent(c.fused_x)}</small>}
       </div>
       {c.last_error && <span className="err">{c.last_error.message}</span>}
       {write && (
@@ -74,6 +74,13 @@ export function Cache({ persona: p, write }: { persona: Persona; write?: Write }
 export function pairCount(d: Draft) {
   return d.examples.reduce((n, p) => n + count(p.user.trim()) + count(p.assistant.trim()), 0)
 }
+export const modes = {
+  follow_persona: '跟随人格',
+  independent_stage: '独立档位',
+  base_only: '仅基础示例',
+  reverse_only: '仅反差示例',
+  disabled: '禁用对话示例',
+}
 export function Fusion({
   draft: d,
   change,
@@ -95,13 +102,6 @@ export function Fusion({
 }) {
   const base = bases.find((b) => b.id === d.base_persona_id),
     x = p?.growth.x ?? 100
-  const modes = {
-    follow_persona: '跟随人格',
-    independent_stage: '独立档位',
-    base_only: '仅基础示例',
-    reverse_only: '仅反差示例',
-    disabled: '禁用独立示例',
-  }
   return (
     <section className="card">
       <div className="bar">
@@ -159,7 +159,7 @@ export function Fusion({
                   onChange={(e) => setStage((e.target.value || undefined) as Stage | undefined)}
                 >
                   <option value="">
-                    {p ? '保留当前' : '默认'} · {stages[stageOf(x)][0]} · {x}%
+                    {p ? '保留当前' : '默认'} · {stages[stageOf(x)][0]} · {percent(x)}
                   </option>
                   <StageOptions />
                 </select>
@@ -192,9 +192,23 @@ export function Fusion({
             </div>
           </>
         ) : (
-          <div className="notice">
-            独立使用反差人格正文与自身示例。{p?.base_persona_id && '取消引用后停止养成，保留进度。'}
+          <div className="field">
+            <label htmlFor="mode">示例来源</label>
+            <select
+              id="mode"
+              value={d.example_mode === 'disabled' ? 'disabled' : 'follow_persona'}
+              onChange={(e) => change({ example_mode: e.target.value as Draft['example_mode'] })}
+            >
+              <option value="follow_persona">使用自身示例</option>
+              <option value="disabled">{modes.disabled}</option>
+            </select>
+            <div className="notice">
+              独立使用反差人格正文。{p?.base_persona_id && '取消引用后停止养成，保留进度。'}
+            </div>
           </div>
+        )}
+        {d.example_mode === 'disabled' && (
+          <small>已禁用对话示例。保留已填写的问答，预览和正式对话均不使用。</small>
         )}
         <div className="od-row wrap">
           <b>反差对话示例</b>

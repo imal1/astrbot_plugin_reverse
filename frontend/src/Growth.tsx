@@ -4,7 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { request, failure } from './lib/bridge'
 import { Metrics, Records } from './Records'
 import { stages, stageOf } from './Fusion'
-import { Modal, ImpactList, count } from './ui'
+import { Modal, ImpactList, count, percent, points } from './ui'
 import type { Persona, Stage, Growth, Management, Platform, Member, Impact } from './types'
 export function Toggle({
   on,
@@ -141,9 +141,16 @@ export function GrowthPage({
   write,
   dirty,
   open,
-}: Management & { persona: Persona; open: (id: string) => void }) {
+  sync,
+}: Management & {
+  persona: Persona
+  open: (id: string) => void
+  sync: (id: string) => Promise<Persona>
+}) {
   const [parts, patch] = useState<Pending>({}),
     [stage, select] = useState<Stage>(),
+    [conflict, setConflict] = useState<{ action: string; part: Part; boundsError?: string }>(),
+    [changedParts, setChangedParts] = useState<Part[]>([]),
     [pending, setPending] = useState<{ action: string; payload: object; part: Part; impact: Impact }>(),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false)
@@ -159,7 +166,15 @@ export function GrowthPage({
   const rules = (v: Partial<Growth>) => change('rules', v),
     access = (v: Partial<Growth>) => change('access', v),
     protect = (v: Partial<Growth>) => change('protect', v)
-  async function review(part: Part, action = 'growth.update_config') {
+  function recover(error: unknown, part: Part, action: string) {
+    const detail = error as { code?: string; field?: string } | null
+    if (detail?.code === 'version_conflict') setConflict({ part, action })
+    else if (part === 'rules' && detail?.code === 'validation_error' && detail.field === 'min_degree')
+      setConflict({ part, action, boundsError: failure(error) })
+    else return false
+    return true
+  }
+  async function review(part: Part, action = 'growth.update_config', current = p) {
     const config = parts[part] ?? {}
     if (
       part === 'access' &&
@@ -171,11 +186,11 @@ export function GrowthPage({
     if (part === 'rules' && count(d.guide) > 2000) return setError('养成引导不得超过 2,000 字。')
     const payload = {
       persona_id: p.id,
-      progress_revision: g.progress_revision,
+      progress_revision: current.growth.progress_revision,
       ...(action === 'growth.set_stage'
         ? { stage }
         : action === 'growth.update_config'
-          ? { content_revision: p.content_revision, ...config }
+          ? { content_revision: current.content_revision, ...config }
           : {}),
     }
     setError('')
@@ -184,14 +199,21 @@ export function GrowthPage({
       const impact = await request<Impact>('impact', { action, payload })
       setPending({ part, action, payload, impact })
     } catch (e) {
-      setError(failure(e))
+      if (!recover(e, part, action)) setError(failure(e))
     } finally {
       setLoading(false)
     }
   }
   async function submit() {
     if (!pending) return
-    await write(pending.action, { ...pending.payload, impact_id: pending.impact.impact_id })
+    try {
+      await write(pending.action, { ...pending.payload, impact_id: pending.impact.impact_id })
+    } catch (e) {
+      if (!recover(e, pending.part, pending.action)) throw e
+      setPending(undefined)
+      return
+    }
+    setChangedParts(changedParts.filter((part) => part !== pending.part))
     const next = { ...parts }
     delete next[pending.part]
     patch(next)
@@ -391,10 +413,11 @@ export function GrowthPage({
               调教完成保护
             </Toggle>
             <div className="infoBox">
-              习惯值 {g.h}% · 阈值 {target}% · 还差 {+Math.max(target - g.h, 0).toFixed(8)} 个百分点
+              习惯值 {percent(g.h)} · 阈值 {percent(target)} · 还差 {points(Math.max(target - g.h, 0))}{' '}
+              个百分点
               <br />
               {g.completion_active
-                ? `保护生效，反差下限 ${g.protected_x_floor}%，习惯下限 ${g.protected_h_floor}%`
+                ? `保护生效，反差下限 ${percent(g.protected_x_floor)}，习惯下限 ${percent(g.protected_h_floor)}`
                 : g.protection_enabled
                   ? '尚未达成'
                   : '保护已关闭'}
@@ -457,6 +480,24 @@ export function GrowthPage({
           )}
         </Modal>
       )}
+      {conflict && (
+        <Modal
+          title={conflict.boundsError ? '请核对养成范围' : '配置或进度已更新'}
+          label={conflict.boundsError ? '同步进度并调整范围' : '同步最新数据并重新预览'}
+          close={() => setConflict(undefined)}
+          confirm={async () => {
+            const current = await sync(p.id)
+            if (current.content_revision !== p.content_revision)
+              setChangedParts(sections.filter((part) => part !== 'manual' && parts[part]))
+            setConflict(undefined)
+            if (!conflict.boundsError) await review(conflict.part, conflict.action, current)
+          }}
+        >
+          <p role="alert">
+            {conflict.boundsError || '同步后请核对最新进度和影响范围，再确认保存。'}草稿已保留。
+          </p>
+        </Modal>
+      )}
       {pending && (
         <Modal
           title={pending.action === 'growth.reset' ? '确认重置养成？' : titles[pending.part]}
@@ -467,6 +508,9 @@ export function GrowthPage({
           <b>
             {p.name} · {titles[pending.part]}
           </b>
+          {changedParts.includes(pending.part) && (
+            <p className="notice alert">人格配置已变更。确认后将用本分区草稿覆盖你编辑过的字段。</p>
+          )}
           {pending.impact.progress && <Metrics value={pending.impact.progress} />}
           <p>
             完成保护从{g.completion_active ? '生效' : '未生效'}变为

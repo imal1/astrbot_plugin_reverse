@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { failure, request } from './lib/bridge'
 import type { Logs, LogEntry, Progress, Persona } from './types'
-import { Cell } from './ui'
+import { Cell, percent, points } from './ui'
 const trends = { up: '上升', flat: '平稳', down: '下降' }
 export function Metrics({ value: g }: { value: Progress }) {
+  const values = [percent(g.x), percent(g.h), percent(g.c), trends[g.trend]]
   return (
     <div className="stats">
       {['反差程度', '习惯值', '固化程度', '变化趋势'].map((title, i) => (
         <div className="od-stat infoBox" key={title}>
           <small>{title}</small>
-          <b>{[g.x + '%', g.h + '%', g.c + '%', trends[g.trend]][i]}</b>
+          <b>{values[i]}</b>
         </div>
       ))}
     </div>
@@ -24,11 +25,11 @@ function Chart({ records }: { records: LogEntry[] }) {
       <div className="legend od-row wrap">
         <span>
           <i className="key" />
-          反差程度 {records[0].after.x}%
+          反差程度 {percent(records[0].after.x)}
         </span>
         <span>
           <i className="key habit" />
-          习惯值 {records[0].after.h}%
+          习惯值 {percent(records[0].after.h)}
         </span>
       </div>
       <svg
@@ -64,7 +65,9 @@ function Chart({ records }: { records: LogEntry[] }) {
                 strokeWidth="2"
               >
                 <title>
-                  {new Date(r.timestamp).toLocaleString()} · 反差 {r.after.x}% · 习惯 {r.after.h}%
+                  {new Date(r.timestamp).toLocaleString()} · 反差 {percent(r.after.x)} · 习惯{' '}
+                  {percent(r.after.h)}
+                  {r.count && ' · 时间演变 ' + r.count + ' 次'}
                 </title>
               </circle>
             ))}
@@ -185,12 +188,16 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
             {data.records.map((r, i) => (
               <div key={i} className="dataGrid">
                 <Cell label="时间与来源">
+                  {r.start_timestamp != null && new Date(r.start_timestamp).toLocaleString() + ' 至 '}
                   {new Date(r.timestamp).toLocaleString()}
                   <br />
                   {r.source}
                 </Cell>
                 <Cell label="事件与对象">
-                  {r.event_type}
+                  <span>
+                    {r.event_type}
+                    {r.count && ' · ' + r.count + ' 次'}
+                  </span>
                   <br />
                   {r.target}
                 </Cell>
@@ -198,18 +205,19 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                   {trends[r.direction as Progress['trend']]} · {r.strength}
                   <br />
                   <span>
-                    实际 {r.delta > 0 ? '+' : ''}
-                    {r.delta} 个百分点
+                    实际 {points(r.delta) > 0 ? '+' : ''}
+                    {points(r.delta)} 个百分点
                   </span>
                 </Cell>
                 <Cell label="实际变化">
-                  反差 {r.before.x}% → {r.after.x}%<br />
-                  习惯 {r.before.h}% → {r.after.h}%
+                  反差 {percent(r.before.x)} → {percent(r.after.x)}
+                  <br />
+                  习惯 {percent(r.before.h)} → {percent(r.after.h)}
                 </Cell>
                 <Cell label="原因与保护">
                   <p>{r.reason}</p>
                   <small>
-                    阈值 {r.threshold}% · {r.completion_active ? '保护中' : '未保护'}
+                    阈值 {percent(r.threshold)} · {r.completion_active ? '保护中' : '未保护'}
                   </small>
                 </Cell>
               </div>

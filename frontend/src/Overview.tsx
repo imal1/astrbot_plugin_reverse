@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sources, stageOf, stages } from './Fusion'
 import { Plus, Upload } from 'lucide-react'
-import { Cell, range } from './ui'
+import { Cell, range, percent } from './ui'
 import type { Snapshot } from './types'
 export const unhealthy = (p: Snapshot['personas'][number]) =>
   !!p.growth.paused_reason ||
@@ -83,7 +83,7 @@ export function Overview({
               </Cell>
               <Cell label="档位">
                 {p.base_persona_id
-                  ? stages[stageOf(p.growth.x)][0] + ' ' + p.growth.x + '%'
+                  ? stages[stageOf(p.growth.x)][0] + ' ' + percent(p.growth.x)
                   : '独立使用'}
               </Cell>
               <Cell label="影响范围">{range(state.bindings, p.id)}</Cell>

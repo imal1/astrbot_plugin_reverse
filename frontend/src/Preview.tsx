@@ -4,7 +4,7 @@ import { Conversation, ConversationContent } from './components/ai-elements/conv
 import { Message, MessageContent } from './components/ai-elements/message'
 import { PromptInput, PromptInputTextarea } from './components/ai-elements/prompt-input'
 import { failure, request } from './lib/bridge'
-import { count, Modal } from './ui'
+import { count, Modal, percent } from './ui'
 import { sources, StageOptions, stageOf, stages } from './Fusion'
 import type { Draft, Example, PreviewResult, Base, Stage } from './types'
 
@@ -118,7 +118,7 @@ export function Preview({
               onChange={(e) => switchStage(e.target.value as Stage | '')}
             >
               <option value="">
-                当前 · {stages[stageOf(value)][0]} {value}%
+                当前 · {stages[stageOf(value)][0]} {percent(value)}
               </option>
               <StageOptions />
             </select>
@@ -172,7 +172,9 @@ export function Preview({
                   对话示例 · 基础 {result.base_count} 对 / 反差 {result.reverse_count} 对
                 </h3>
                 {result.examples.length === 0
-                  ? '无可用示例'
+                  ? draft.example_mode === 'disabled'
+                    ? '已禁用对话示例'
+                    : '无可用示例'
                   : result.examples.map((pair, i) => (
                       <p className="raw" key={i}>
                         <b>{pair.source === 'base' ? '基础' : '反差'}</b>

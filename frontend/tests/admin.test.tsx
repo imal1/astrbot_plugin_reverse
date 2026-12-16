@@ -38,7 +38,13 @@ test('导入预览显示调整后的初始值、警告及纯文本正文，确�
   const write = vi.fn().mockResolvedValue({ selected_id: 'new' }),
     saved = vi.fn()
   mock({
-    draft: { name: '测试', body: '<b>文本</b>', examples: [], stage: 'revealing' },
+    draft: {
+      name: '测试',
+      body: '<b>文本</b>',
+      examples: [],
+      stage: 'revealing',
+      example_mode: 'disabled',
+    },
     growth: { min_degree: 72, max_degree: 80, x: 72, h: 72 },
     warnings: ['已按范围调整到 72%'],
   })
@@ -48,6 +54,7 @@ test('导入预览显示调整后的初始值、警告及纯文本正文，确�
   })
   expect(await screen.findByText('<b>文本</b>')).toBeTruthy()
   expect(screen.getByText('已按范围调整到 72%')).toBeTruthy()
+  expect(screen.getByText(/已禁用对话示例/)).toBeTruthy()
   expect(screen.getByText('初始反差程度 72% · 习惯值 72%')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('新名称'), { target: { value: '副本' } })
   fireEvent.click(screen.getByText('确认导入'))

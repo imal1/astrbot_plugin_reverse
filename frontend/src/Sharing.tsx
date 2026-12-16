@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Ellipsis } from 'lucide-react'
 import type { Persona, Draft, Snapshot, Write, Impact, Growth } from './types'
-import { Modal, ImpactList, count } from './ui'
+import { Modal, ImpactList, count, percent } from './ui'
 import { Metrics } from './Records'
 import { stages } from './Fusion'
 import { request, failure } from './lib/bridge'
@@ -87,9 +87,12 @@ export function ImportDialog({ state, write, close, saved }: Props) {
           <b>
             导入预览 · {stages[file.draft.stage ?? 'full'][0]} · {file.draft.examples.length} 对示例
           </b>
+          {file.draft.example_mode === 'disabled' && (
+            <p className="notice">已禁用对话示例。导入时保留问答，预览和正式对话均不使用。</p>
+          )}
           {file.growth.x != null && file.growth.h != null && (
             <p>
-              初始反差程度 {file.growth.x}% · 习惯值 {file.growth.h}%
+              初始反差程度 {percent(file.growth.x)} · 习惯值 {percent(file.growth.h)}
             </p>
           )}
           {file.warnings?.map((warning, i) => (
@@ -109,7 +112,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
             ))}
             <p>养成引导　{file.growth.guide || '未填写'}</p>
             <p>
-              范围 {file.growth.min_degree}% 至 {file.growth.max_degree}%
+              范围 {percent(file.growth.min_degree)} 至 {percent(file.growth.max_degree)}
             </p>
           </div>
         </>

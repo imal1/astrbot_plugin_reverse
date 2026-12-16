@@ -4,13 +4,14 @@ import { Modal, count } from './ui'
 import { HistoryInit } from './History'
 import { More } from './Sharing'
 import { Preview } from './Preview'
-import { Fusion, pairCount, stages } from './Fusion'
+import { Fusion, modes, pairCount, stages } from './Fusion'
 import { request, failure } from './lib/bridge'
 import { ImpactList } from './ui'
 import type { Draft, Persona, Snapshot, Write, Stage, Impact } from './types'
 
 type Props = {
   growth?: () => void
+  sync?: (id: string, baseId: string | null) => Promise<Persona>
   removed?: () => void
   persona?: Persona
   state?: Snapshot
@@ -31,6 +32,32 @@ function config(p?: Persona): Draft {
     example_mode: p?.example_mode ?? 'follow_persona',
   }
 }
+function differences(current: Draft, draft: Draft) {
+  function fields(d: Draft) {
+    return {
+      人格名称: d.name,
+      反差人格正文: d.body,
+      固定设定: d.fixed_settings,
+      基础人格: d.base_persona_id ?? '独立使用',
+      示例来源: modes[d.example_mode],
+      示例档位: stages[d.example_stage][0],
+      对话示例: d.examples.map((pair) => '用户　' + pair.user + '\n助手　' + pair.assistant).join('\n'),
+    }
+  }
+  const latest = fields(current),
+    local = fields(draft)
+  return (Object.keys(latest) as (keyof typeof latest)[]).map((key) =>
+    latest[key] === local[key] ? null : (
+      <div key={key} className="raw">
+        <b>{key}</b>
+        <br />
+        最新配置　{latest[key] || '未填写'}
+        <br />
+        本地草稿　{local[key] || '未填写'}
+      </div>
+    ),
+  )
+}
 export function Editor({
   persona: p,
   state,
@@ -41,8 +68,13 @@ export function Editor({
   saved,
   removed,
   growth,
+  sync,
 }: Props) {
   const [history, init] = useState(false)
+  const [originalRevision] = useState(p?.content_revision)
+  const [conflict, setConflict] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const updated = p && originalRevision !== p.content_revision
   const [draft, setDraft] = useState(() => config(p)),
     [changed, setChanged] = useState(false),
     [preview, setPreview] = useState(false),
@@ -54,13 +86,26 @@ export function Editor({
   const value = stage ? stages[stage][1] : (p?.growth.x ?? 100)
   const bases = state?.host_meta.base_personas ?? []
   const action = !p ? 'persona.create' : stage ? 'growth.set_stage' : 'persona.update'
-  const data = p ? { ...draft, id: p.id, content_revision: p.content_revision } : draft
-  const payload =
-    p && stage
-      ? { persona_id: p.id, progress_revision: p.growth.progress_revision, stage, draft: data }
-      : stage
-        ? { ...data, stage }
-        : data
+  function payload(current = p) {
+    const data = current
+      ? { ...draft, id: current.id, content_revision: current.content_revision }
+      : draft
+    if (current && stage)
+      return {
+        persona_id: current.id,
+        progress_revision: current.growth.progress_revision,
+        stage,
+        draft: data,
+      }
+    return stage ? { ...data, stage } : data
+  }
+  function recover(error: unknown) {
+    if (!sync || !p || !stage || (error as { code?: string } | null)?.code !== 'version_conflict')
+      return false
+    setConfirm(false)
+    setConflict(true)
+    return true
+  }
   function change(next: Partial<Draft>) {
     if (next.base_persona_id === null) init(false)
     setDraft({ ...draft, ...next })
@@ -86,14 +131,15 @@ export function Editor({
     setError('')
     return true
   }
-  async function review() {
+  async function review(current = p) {
     if (!validate()) return
+    setChecked(false)
     if (stage && p) {
       setLoading(true)
       try {
-        setImpact(await request('impact', { action, payload }))
+        setImpact(await request('impact', { action, payload: payload(current) }))
       } catch (e) {
-        setError(failure(e))
+        if (!recover(e)) setError(failure(e))
         return
       } finally {
         setLoading(false)
@@ -103,10 +149,17 @@ export function Editor({
   }
   async function submit() {
     if (!write) return
-    const result = await write(
-      action,
-      stage && p ? { ...payload, impact_id: impact?.impact_id } : payload,
-    )
+    if (updated && !checked) throw new Error('请先核对最新配置。')
+    let result: Snapshot
+    try {
+      result = await write(
+        action,
+        stage && p ? { ...payload(), impact_id: impact?.impact_id } : payload(),
+      )
+    } catch (e) {
+      if (!recover(e)) throw e
+      return
+    }
     setConfirm(false)
     setChanged(false)
     dirty?.(false)
@@ -151,7 +204,7 @@ export function Editor({
             预览
           </button>
           {!history && (
-            <button className="primary" disabled={loading} onClick={review}>
+            <button className="primary" disabled={loading} onClick={() => review()}>
               <Save />
               {loading ? '核对中…' : '保存更改'}
             </button>
@@ -257,9 +310,37 @@ export function Editor({
           onClose={() => setPreview(false)}
         />
       )}
+      {conflict && p && sync && (
+        <Modal
+          title="配置或进度已更新"
+          label="同步最新数据并重新预览"
+          close={() => setConflict(false)}
+          confirm={async () => {
+            const current = await sync(p.id, draft.base_persona_id)
+            setConflict(false)
+            await review(current)
+          }}
+        >
+          <p role="alert">已保留人格草稿和所选档位。同步后请核对最新状态，再确认保存。</p>
+        </Modal>
+      )}
       {confirm && (
         <Modal title="确认保存" label="确认保存" close={() => setConfirm(false)} confirm={submit}>
           <b>{draft.name}</b>
+          {updated && (
+            <div className="notice alert">
+              其他管理员已更新人格配置。请核对差异，或取消并修改草稿。
+              {differences(config(p), draft)}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => setChecked(e.target.checked)}
+                />
+                已核对最新配置，使用整份草稿保存
+              </label>
+            </div>
+          )}
           {stage && (
             <p>
               同步当前反差程度和习惯值到 {value}%，清除趋势，保留固化程度。

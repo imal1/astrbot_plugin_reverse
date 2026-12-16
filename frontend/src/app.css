@@ -87,7 +87,7 @@ label.field {
   border-color: #ffced5;
 }
 .stats .od-stat b {
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .dialogbody .stats {

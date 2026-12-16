@@ -87,6 +87,8 @@ export function Cell({ label, children }: { label: string; children: ReactNode }
   )
 }
 export const count = (s: string) => [...s].length
+export const points = (value: number) => Number(value.toFixed(2))
+export const percent = (value?: number | null) => (value == null ? '—' : points(value) + '%')
 export const kindName = { private: '私聊', group: '群聊' }
 export const scopeName = {
   target: '具体对象',
