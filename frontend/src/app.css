@@ -1,0 +1,191 @@
+.raw,
+.compare {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+.compare,
+.raw {
+  overflow: auto;
+}
+.raw {
+  max-height: 38vh;
+  padding: 14px;
+  background: var(--tint);
+  border-radius: 10px;
+  margin: 8px 0 14px;
+}
+.wrap {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.trial select {
+  min-width: 0;
+  width: 0;
+}
+#trialDrawer .trial {
+  padding: 10px var(--pad);
+}
+.trial .quiet {
+  flex-shrink: 0;
+}
+.trial {
+  align-items: center;
+}
+.compare {
+  min-height: 0;
+}
+.trial + .notice {
+  margin-inline: var(--pad);
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lucide {
+  width: var(--od-icon-size);
+  height: var(--od-icon-size);
+  flex: none;
+  stroke-width: 1.8;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  color: var(--strong);
+  background: var(--tint);
+}
+.hero,
+.hero > *,
+.field,
+.infoBox,
+.adminStack,
+.od-stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+label.field {
+  font-size: var(--label);
+  font-weight: 500;
+}
+.grow {
+  min-height: 0;
+}
+.growthGrid .step {
+  min-width: 0;
+  font-size: clamp(12px, 1vw, 14px);
+}
+.graph text {
+  font-size: 17px;
+  fill: var(--sub);
+}
+.graph {
+  max-height: 315px;
+}
+.dangerZone {
+  border-color: #ffced5;
+}
+.stats .od-stat b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dialogbody .stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dialogbody .stats b {
+  font-size: 17px;
+}
+.hero select,
+.hero .field {
+  max-width: 100%;
+}
+.hero .field {
+  width: min(100%, 300px);
+}
+.member span,
+.ruleList > div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.adminStack .switch::after {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
+.adminStack .switch {
+  position: relative;
+}
+@media (max-width: 1120px) {
+  .growthGrid .levels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .configFoot button.primary {
+    flex: 1;
+  }
+  .stats {
+    gap: 8px;
+  }
+  .adminStack .stats .od-stat b {
+    font-size: 18px;
+  }
+  .hero .field {
+    width: 100%;
+  }
+  .hero .actions button {
+    min-width: 44px;
+  }
+  .hero .info button.link {
+    min-height: 44px;
+  }
+}
+button.btn,
+button.primary,
+.adminStack select,
+.adminStack input:not([type='checkbox']),
+button.ic,
+button.link {
+  min-height: 44px;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+#trialDrawer .composer .primary {
+  min-width: 44px;
+}
+.dialogactions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  z-index: 1;
+}
+@media (max-width: 600px) {
+  .desk .hero .actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .hero .actions .primary {
+    flex: auto;
+  }
+  .crumb {
+    overflow: hidden;
+  }
+  .bar {
+    flex-wrap: wrap;
+  }
+  .adminStack .subnav {
+    gap: 4px;
+  }
+  .head .crumb {
+    margin: 0;
+  }
+  .adminStack .dataGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tabs button {
+    font-size: 13px;
+  }
+}

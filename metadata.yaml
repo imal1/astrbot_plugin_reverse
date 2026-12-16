@@ -1,7 +1,12 @@
 name: astrbot_plugin_reverse
 author: imal1
-version: "0.1.0"
-desc: 反差开发预览版。管理员使用 /reverse 检查私聊或群聊场景，私聊可查看当前原生人格。
+version: "1.0.0"
+desc: 独立配置反差人格，按私聊与整群绑定，支持融合、试聊与共享养成。
+views:
+  - name: reverse
+    target: plugin_page
+    title: 反差
+    icon: logo.png
 display_name: 反差
 repo: https://github.com/imal1/astrbot_plugin_reverse
 category: ai_context
