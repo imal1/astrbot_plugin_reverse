@@ -16,10 +16,10 @@ import logo from '../../logo.png'
 import { request, failure } from './lib/bridge'
 import { GrowthPage } from './Growth'
 import { SettingsPage } from './Settings'
-import { RecordsPage, type RecordsTab } from './Records'
+import { RecordsPage, serviceStatusOf, type RecordsTab } from './Records'
 import { ImportDialog } from './Sharing'
 import { Editor } from './Editor'
-import { Overview, unhealthy } from './Overview'
+import { Overview } from './Overview'
 import { Bindings } from './Bindings'
 import { GuideDrawer } from './Guide'
 import { Modal, range } from './ui'
@@ -164,11 +164,7 @@ export function App() {
     setRevision((v) => v + 1)
     window.scrollTo(0, 0)
   }
-  const status = !state.settings.enabled
-    ? '插件已停用'
-    : state.diagnostics.some((d) => d.status === 'error') || state.personas.some(unhealthy)
-      ? '运行异常'
-      : '服务正常'
+  const status = serviceStatusOf(state)
   const navigation = (
     <>
       <div className="brand">
@@ -208,7 +204,7 @@ export function App() {
           <path d="M0 32 Q64 54 134 26 T230 33V50H0" fill="#f8fbff" />
         </svg>
         <button className="service" onClick={() => guard(() => go(3, id, false, 'diagnostics'))}>
-          <i className={'dot ' + (status === '服务正常' ? 'on' : 'red')} />
+          <i className={'dot ' + (status === '服务正常' ? 'on' : status === '待配置' ? 'amber' : 'red')} />
           {status}
           <ChevronRight className="end" />
         </button>

@@ -463,7 +463,7 @@ class Reverse:
             return failure("internal_error", "无法访问反差数据，请检查插件目录后重试。")
 
     async def apply(self, event, req):
-        from .request import ADMIN_NOTICE, handle_request, scene_from
+        from .request import ADMIN_NOTICE, fail_request, handle_request, scene_from
 
         # 宿主可能为同一事件多次构造请求，不能沿用上一次的评估资格。
         if event.get_extra(evaluate.KEY):
@@ -475,15 +475,32 @@ class Reverse:
             or event.get_extra("astrbot_plugin_reverse.command")
         ):
             return
-        with self.store.transaction(write=True) as (state, _):
-            if not state["settings"]["enabled"]:
+
+        async def notify():
+            if self.terminated or not hasattr(self.host, "notify_admins"):
                 return
-            if scene not in state["known_scenes"]:
-                state["known_scenes"].append(scene)
-            pid = scenes.resolve(state["bindings"], scene)
-            if not pid:
+            if not self.store.read()["settings"].get("notify_admin_on_error", False):
                 return
-        await self.fusion.refresh(pid)
+            await self.host.notify_admins(
+                scene["platform_instance_id"],
+                ADMIN_NOTICE,
+                getattr(event, "unified_msg_origin", None),
+            )
+
+        try:
+            with self.store.transaction(write=True) as (state, _):
+                if not state["settings"]["enabled"]:
+                    return
+                if scene not in state["known_scenes"]:
+                    state["known_scenes"].append(scene)
+                pid = scenes.resolve(state["bindings"], scene)
+                if not pid:
+                    return
+            await self.fusion.refresh(pid)
+        except Exception:  # noqa: BLE001 - 绑定查询与融合刷新异常必须阻止原生请求继续
+            await fail_request(event, self.diagnose, notify)
+            return
+
         tag_args = None
 
         def current():
@@ -502,13 +519,6 @@ class Reverse:
             if not cache["last_error"]:
                 tag_args = (latest, p, scene, base)
             return output["body"], pairs
-
-        async def notify():
-            if self.terminated or not hasattr(self.host, "notify_admins"):
-                return
-            if not self.store.read()["settings"].get("notify_admin_on_error", False):
-                return
-            await self.host.notify_admins(scene["platform_instance_id"], ADMIN_NOTICE)
 
         applied = await handle_request(
             self.host.context.persona_manager,

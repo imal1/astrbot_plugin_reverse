@@ -184,3 +184,40 @@ test('零人格时点击服务状态仍可直达运行诊断与融合缓存', as
   expect(screen.getByText('尚未配置聊天模型')).toBeTruthy()
   expect(screen.getByRole('heading', { name: '融合缓存' })).toBeTruthy()
 })
+
+test('缺少聊天模型时侧栏与运行诊断统一显示待配置，配置后显示服务正常', async () => {
+  vi.stubGlobal('AstrBotPluginView', {
+    apiPost: vi.fn().mockResolvedValue({ ok: true, data: empty }),
+    ready: async () => {},
+  })
+  vi.stubGlobal('scrollTo', vi.fn())
+  const { unmount } = render(<App />)
+
+  await screen.findByRole('button', { name: '插件设置' })
+  const railStatus = document.querySelector('#rail .service')!
+  expect(railStatus.textContent).toContain('待配置')
+  expect(railStatus.querySelector('.dot.amber')).toBeTruthy()
+  fireEvent.click(railStatus)
+  expect(screen.getAllByText('待配置').length).toBeGreaterThanOrEqual(2)
+  expect(screen.getByText('未检测到聊天模型，请在 AstrBot 配置后刷新。')).toBeTruthy()
+  expect(screen.queryByText('服务正常')).toBeNull()
+  unmount()
+
+  vi.stubGlobal('AstrBotPluginView', {
+    apiPost: vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        ...empty,
+        host_meta: { ...empty.host_meta, chat_models: [{ id: 'm1', name: 'Model 1' }] },
+      },
+    }),
+    ready: async () => {},
+  })
+  render(<App />)
+  await screen.findByRole('button', { name: '插件设置' })
+  const healthyRail = document.querySelector('#rail .service')!
+  expect(healthyRail.textContent).toContain('服务正常')
+  expect(healthyRail.querySelector('.dot.on')).toBeTruthy()
+  fireEvent.click(healthyRail)
+  expect(screen.getAllByText('服务正常').length).toBeGreaterThanOrEqual(2)
+})

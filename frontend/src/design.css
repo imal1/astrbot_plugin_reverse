@@ -319,6 +319,7 @@ input:not([type=checkbox]):not([type=radio]),textarea,select{font-size:16px}
 .listhead .ic{border:1px solid var(--line);min-height:26px;border-radius:7px;--od-icon-size:16px}
 .composer textarea{font-size:14px}
 .service .dot.red{background:var(--red)}
+.service .dot.amber{background:var(--warn)}
 .bar .tabs{flex:none}
 .hero .info .quiet .od-icon:last-child{--od-icon-size:14px}
 .od-stat span{font-size:var(--label)}

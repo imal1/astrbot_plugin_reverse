@@ -232,6 +232,14 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
   )
 }
 
+export function serviceStatusOf(state: Snapshot) {
+  if (!state.settings.enabled) return '插件已停用' as const
+  if (state.diagnostics.some((d) => d.status === 'error') || state.personas.some(unhealthy))
+    return '运行异常' as const
+  if (!(state.host_meta.chat_models?.length)) return '待配置' as const
+  return '服务正常' as const
+}
+
 export function RecordsPage({
   state,
   persona,
@@ -254,11 +262,7 @@ export function RecordsPage({
   const decisionModels = state.host_meta.decision_models ?? []
   const hasIssue =
     state.diagnostics.some((d) => d.status === 'error') || state.personas.some(unhealthy)
-  const serviceStatus = !state.settings.enabled
-    ? '插件已停用'
-    : hasIssue
-      ? '运行异常'
-      : '服务正常'
+  const serviceStatus = serviceStatusOf(state)
   const paused = state.personas.filter((p) => p.growth.paused_reason)
   const healthy = !state.diagnostics.length && models.length > 0 && !paused.length && !hasIssue
   const titles = {
@@ -309,7 +313,11 @@ export function RecordsPage({
           onClick={() => setTab('diagnostics')}
         >
           运行诊断与融合缓存
-          {hasIssue && <i className="dot red" aria-hidden="true" />}
+          {hasIssue ? (
+            <i className="dot red" aria-hidden="true" />
+          ) : serviceStatus === '待配置' ? (
+            <i className="dot amber" aria-hidden="true" />
+          ) : null}
         </button>
       </div>
       {tab === 'progress' ? (

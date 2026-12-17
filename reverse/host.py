@@ -36,8 +36,13 @@ class AstrHost:
     def admin(self):
         return self.context.get_config().get("dashboard", {}).get("username")
 
-    def admins(self):
-        config = self.context.get_config()
+    def admins(self, umo):
+        if not isinstance(umo, str) or not umo:
+            return []
+        try:
+            config = self.context.get_config(umo=umo)
+        except Exception:  # noqa: BLE001 - 无法按会话读取生效配置时不回退默认配置
+            return []
         raw = config.get("admins_id") if hasattr(config, "get") else None
         if not isinstance(raw, (list, tuple, set)):
             return []
@@ -53,16 +58,18 @@ class AstrHost:
             )
         )
 
-    async def notify_admins(self, platform_instance_id, message):
+    async def notify_admins(self, platform_instance_id, message, umo):
         if (
             not isinstance(platform_instance_id, str)
             or not platform_instance_id
             or ":" in platform_instance_id
             or not isinstance(message, str)
             or not message
+            or not isinstance(umo, str)
+            or not umo
         ):
             return 0
-        recipients = self.admins()
+        recipients = self.admins(umo)
         if not recipients:
             return 0
         send = getattr(self.context, "send_message", None)

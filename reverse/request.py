@@ -75,6 +75,18 @@ def scene_target(event):
     return None
 
 
+async def fail_request(event, diagnose, notify=None):
+    # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。
+    event.stop_event()
+    diagnose(DIAGNOSTIC)
+    if notify:
+        try:
+            await notify()
+        except Exception:  # noqa: BLE001, S110 - 通知失败只保留本地诊断，禁止回退原会话
+            pass
+    return False
+
+
 async def handle_request(
     manager, event, req, body, pairs, diagnose, current=None, notify=None
 ):
@@ -104,15 +116,7 @@ async def handle_request(
             body, pairs = result
         replace_persona(req, original, examples, body, pairs)
     except Exception:  # noqa: BLE001 - 宿主和第三方插件异常必须阻止混合请求
-        # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。
-        event.stop_event()
-        diagnose(DIAGNOSTIC)
-        if notify:
-            try:
-                await notify()
-            except Exception:  # noqa: BLE001, S110 - 通知失败只保留本地诊断，禁止回退原会话
-                pass
-        return False
+        return await fail_request(event, diagnose, notify)
     return True
 
 

@@ -77,7 +77,7 @@ async def test_notify_admins_deduplicates_and_isolates_delivery_failures(
         return True
 
     context = SimpleNamespace(
-        get_config=lambda: {
+        get_config=lambda umo=None: {
             "admins_id": [
                 "astrbot",
                 "10000",
@@ -94,7 +94,7 @@ async def test_notify_admins_deduplicates_and_isolates_delivery_failures(
         send_message=send_message,
     )
     host = AstrHost(context)
-    count = await host.notify_admins("qq1", "脱敏摘要")
+    count = await host.notify_admins("qq1", "脱敏摘要", "qq1:FriendMessage:u1")
     assert count == 2
     assert sent == [
         ("qq1:FriendMessage:10001", ["脱敏摘要"]),
@@ -135,12 +135,17 @@ async def test_notify_admins_handles_missing_unsupported_and_failed_delivery(
         return send_result
 
     context = SimpleNamespace(
-        get_config=lambda: {"admins_id": admins_id},
+        get_config=lambda umo=None: {"admins_id": admins_id},
         platform_manager=SimpleNamespace(platform_insts=platforms),
         send_message=send_message,
     )
     host = AstrHost(context)
-    assert await host.notify_admins(target_pid, "脱敏摘要") == 0
+    assert (
+        await host.notify_admins(
+            target_pid, "脱敏摘要", f"{target_pid}:FriendMessage:u1"
+        )
+        == 0
+    )
     if send_result is False or isinstance(send_result, Exception):
         assert calls == [f"{target_pid}:FriendMessage:10001"]
     else:
@@ -174,11 +179,14 @@ async def test_admin_notifications_only_use_private_recipients(
         return True
 
     context = SimpleNamespace(
-        get_config=lambda: {"admins_id": [*invalid, valid, valid]},
+        get_config=lambda umo=None: {"admins_id": [*invalid, valid, valid]},
         platform_manager=SimpleNamespace(platform_insts=[_platform("bot", name)]),
         send_message=send_message,
     )
-    assert await AstrHost(context).notify_admins("bot", "脱敏摘要") == 1
+    assert (
+        await AstrHost(context).notify_admins("bot", "脱敏摘要", "bot:FriendMessage:u1")
+        == 1
+    )
     assert sent == [f"bot:FriendMessage:{valid}"]
 
 
@@ -192,9 +200,73 @@ async def test_admin_delivery_stops_when_platform_changes(fake_astrbot_event):
         return True
 
     context = SimpleNamespace(
-        get_config=lambda: {"admins_id": ["12345", "67890"]},
+        get_config=lambda umo=None: {"admins_id": ["12345", "67890"]},
         platform_manager=manager,
         send_message=send_message,
     )
-    assert await AstrHost(context).notify_admins("qq1", "脱敏摘要") == 1
+    assert (
+        await AstrHost(context).notify_admins("qq1", "脱敏摘要", "qq1:FriendMessage:u1")
+        == 1
+    )
     assert sent == ["qq1:FriendMessage:12345"]
+
+
+@pytest.mark.parametrize(
+    "session_admins,expected",
+    [
+        (["20002"], ["qq1:FriendMessage:20002"]),
+        ([], []),
+    ],
+)
+async def test_notify_admins_uses_session_effective_config_not_default(
+    fake_astrbot_event, session_admins, expected
+):
+    sent = []
+    seen_umos = []
+
+    def get_config(umo=None):
+        seen_umos.append(umo)
+        if umo == "qq1:GroupMessage:g1":
+            return {"admins_id": session_admins}
+        return {"admins_id": ["10001"]}
+
+    async def send_message(session, chain):
+        sent.append(session)
+        return True
+
+    context = SimpleNamespace(
+        get_config=get_config,
+        platform_manager=SimpleNamespace(platform_insts=[_platform("qq1")]),
+        send_message=send_message,
+    )
+    host = AstrHost(context)
+    count = await host.notify_admins("qq1", "脱敏摘要", "qq1:GroupMessage:g1")
+    assert count == len(expected)
+    assert sent == expected
+    assert seen_umos == ["qq1:GroupMessage:g1"]
+
+
+async def test_notify_admins_does_not_fallback_on_missing_umo_or_config_error(
+    fake_astrbot_event,
+):
+    sent = []
+
+    def get_config(umo=None):
+        if umo is None:
+            return {"admins_id": ["10001"]}
+        raise RuntimeError("config route failed")
+
+    async def send_message(session, chain):
+        sent.append(session)
+        return True
+
+    context = SimpleNamespace(
+        get_config=get_config,
+        platform_manager=SimpleNamespace(platform_insts=[_platform("qq1")]),
+        send_message=send_message,
+    )
+    host = AstrHost(context)
+    assert await host.notify_admins("qq1", "脱敏摘要", "") == 0
+    assert await host.notify_admins("qq1", "脱敏摘要", None) == 0
+    assert await host.notify_admins("qq1", "脱敏摘要", "qq1:FriendMessage:u1") == 0
+    assert sent == []
