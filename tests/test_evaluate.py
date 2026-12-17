@@ -53,15 +53,16 @@ async def test_blocked_request_cannot_score(api, host, call, active, previous_re
     e.message_obj = Obj(message_id="1")
     e.get_message_str = lambda: "互动A"
     stopped = []
+    sent = []
     e.stop_event = lambda: stopped.append(True)
     e.plain_result = str
-    e.send = lambda message: asyncio.sleep(0)
+    e.send = lambda message: sent.append(message) or asyncio.sleep(0)
     if previous_request:
         await api.apply(e, req())
     ambiguous = req()
     ambiguous.system_prompt = "<persona_instructions>未知</persona_instructions>"
     await api.apply(e, ambiguous)
-    assert stopped
+    assert stopped and not sent
     api.evaluation.complete(e, "迟到的回复")
     await api.evaluation.wait()
     state = (await call())["data"]
@@ -198,3 +199,86 @@ async def test_evaluation_diagnostic_lifecycle(api, call, active, host, clear):
         await turn(api, 2)
         await api.evaluation.wait()
     assert not (await call())["data"]["diagnostics"]
+
+
+async def test_eval_model_mode_and_id_validation_echo_and_runtime(
+    api, call, host, bound, tmp_path
+):
+    host.decisions = lambda: [{"id": "dec1", "name": "dec1"}]
+    snap = (await call())["data"]
+    assert snap["host_meta"]["decision_models"] == [{"id": "dec1", "name": "dec1"}]
+    assert snap["settings"]["eval_model_mode"] == "decision"
+    assert snap["settings"]["eval_model_id"] is None
+
+    # 决策模型选择具体决策模型，保存、回显与重载一致，且运行时传入对应 provider_id。
+    saved = await call(
+        "settings.update", {"eval_model_mode": "decision", "eval_model_id": "dec1"}
+    )
+    assert saved["ok"]
+    assert saved["data"]["settings"]["eval_model_mode"] == "decision"
+    assert saved["data"]["settings"]["eval_model_id"] == "dec1"
+
+    called_models = []
+
+    async def judge(model, rule, payload):
+        called_models.append(model)
+        return json.loads(ANSWER)
+
+    host.judge = judge
+    host.results = ["融合"]
+    assert (await call("growth.update_config", params(bound, enabled=True)))["ok"]
+    assert (await call("settings.update", {"eval_every_turns": 1}))["ok"]
+    await turn(api, 1)
+    await api.evaluation.wait()
+    assert called_models == ["dec1"]
+
+    # 切回跟随默认决策模型（eval_model_id=None）。
+    defaulted = await call(
+        "settings.update", {"eval_model_mode": "decision", "eval_model_id": None}
+    )
+    assert defaulted["ok"] and defaulted["data"]["settings"]["eval_model_id"] is None
+    await turn(api, 2)
+    await api.evaluation.wait()
+    assert called_models == ["dec1", None]
+
+    # 独立 LLM 必选具体聊天模型。
+    for bad_id in (None, "", "dec1", "missing"):
+        err = await call(
+            "settings.update",
+            {"eval_model_mode": "custom_llm", "eval_model_id": bad_id},
+        )
+        assert err["error"]["code"] == "validation_error"
+        assert err["error"]["field"] == "eval_model_id"
+
+    # 决策模型拒绝聊天模型或未知模型。
+    for bad_id in ("chat", "missing"):
+        err = await call(
+            "settings.update",
+            {"eval_model_mode": "decision", "eval_model_id": bad_id},
+        )
+        assert err["error"]["code"] == "validation_error"
+        assert err["error"]["field"] == "eval_model_id"
+
+    # 仅切 eval_model_mode 不传 eval_model_id 时，也要校验原有 eval_model_id 与新模式匹配。
+    assert (
+        await call(
+            "settings.update",
+            {"eval_model_mode": "custom_llm", "eval_model_id": "chat"},
+        )
+    )["ok"]
+    mismatch_to_decision = await call(
+        "settings.update", {"eval_model_mode": "decision"}
+    )
+    assert mismatch_to_decision["error"]["code"] == "validation_error"
+    assert mismatch_to_decision["error"]["field"] == "eval_model_id"
+
+    assert (
+        await call(
+            "settings.update", {"eval_model_mode": "decision", "eval_model_id": "dec1"}
+        )
+    )["ok"]
+    mismatch_to_custom = await call(
+        "settings.update", {"eval_model_mode": "custom_llm"}
+    )
+    assert mismatch_to_custom["error"]["code"] == "validation_error"
+    assert mismatch_to_custom["error"]["field"] == "eval_model_id"

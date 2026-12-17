@@ -16,13 +16,21 @@ RULE = "仅根据本轮互动相对基础人格向反差人格的变化判断。
 
 def configure(service, state, data):
     from .memory import SOURCE
+    from .service import initial_state
 
     s = state["settings"]
+    for key, value in initial_state()["settings"].items():
+        s.setdefault(key, value)
     if set(data) - set(s):
         raise Invalid("settings", "未知设置项。")
     enabled = s["enabled"]
     s.update(data)
-    for k in ("enabled", "command_enabled", "memory_linkage_enabled"):
+    for k in (
+        "enabled",
+        "command_enabled",
+        "notify_admin_on_error",
+        "memory_linkage_enabled",
+    ):
         growth.boolean(s[k], k)
     for k in ("eval_idle_minutes", "eval_every_turns"):
         if type(s[k]) is not int or s[k] < 1:
@@ -36,7 +44,7 @@ def configure(service, state, data):
     if s["eval_model_mode"] == "custom_llm" and not s["eval_model_id"]:
         raise Invalid("eval_model_id", "请选择评估模型。")
     for k in ("fusion_model_id", "eval_model_id"):
-        if k in data and s[k]:
+        if (k in data or (k == "eval_model_id" and "eval_model_mode" in data)) and s[k]:
             models = (
                 service.decisions()
                 if k == "eval_model_id" and s["eval_model_mode"] == "decision"
