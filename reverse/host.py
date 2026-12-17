@@ -1,5 +1,32 @@
 """AstrBot 4.30.4 公开能力适配。"""
 
+import asyncio
+import re
+
+
+def _private_recipient(platform, admin_id):
+    # AstrBot 4.30.4 的 FriendMessage 并非所有适配器都按用户投递。
+    # Telegram 直接使用 chat_id，负数、频道名和话题路由均不能接受。
+    if platform in ("telegram", "aiocqhttp", "kook"):
+        return re.fullmatch(r"[1-9][0-9]*", admin_id) is not None
+    if platform == "line":
+        return re.fullmatch(r"U[0-9a-fA-F]{32}", admin_id) is not None
+    if platform == "lark":
+        return re.fullmatch(r"ou_[0-9a-zA-Z]+", admin_id) is not None
+    # QQ 官方走 C2C，钉钉走单用户发送接口。频道路由和未知适配器均不发送。
+    if platform in ("qq_official", "qq_official_webhook", "dingtalk"):
+        return (
+            admin_id != "astrbot"
+            and re.fullmatch(r"[0-9a-zA-Z_\-]+", admin_id) is not None
+        )
+    return False
+
+
+def _plain_chain(text):
+    from astrbot.api.event import MessageChain
+
+    return MessageChain().message(text)
+
 
 class AstrHost:
     def __init__(self, context):
@@ -8,6 +35,74 @@ class AstrHost:
     @property
     def admin(self):
         return self.context.get_config().get("dashboard", {}).get("username")
+
+    def admins(self, umo):
+        if not isinstance(umo, str) or not umo:
+            return []
+        try:
+            config = self.context.get_config(umo=umo)
+        except Exception:  # noqa: BLE001 - 无法按会话读取生效配置时不回退默认配置
+            return []
+        raw = config.get("admins_id") if hasattr(config, "get") else None
+        if not isinstance(raw, (list, tuple, set)):
+            return []
+        return list(
+            dict.fromkeys(
+                # 宿主按原值比对管理员身份，不能修剪后投递给另一个 ID。
+                item
+                for item in raw
+                if isinstance(item, str)
+                and item
+                and item.isprintable()
+                and item == item.strip()
+            )
+        )
+
+    async def notify_admins(self, platform_instance_id, message, umo):
+        if (
+            not isinstance(platform_instance_id, str)
+            or not platform_instance_id
+            or ":" in platform_instance_id
+            or not isinstance(message, str)
+            or not message
+            or not isinstance(umo, str)
+            or not umo
+        ):
+            return 0
+        recipients = self.admins(umo)
+        if not recipients:
+            return 0
+        send = getattr(self.context, "send_message", None)
+        if not callable(send):
+            return 0
+        sent = 0
+        platform = None
+        for admin_id in recipients:
+            # 上一次投递等待期间宿主可能重载平台，只向同一个唯一实例投递。
+            manager = getattr(self.context, "platform_manager", None)
+            insts = getattr(manager, "platform_insts", None) or []
+            matches = [p for p in insts if p.meta().id == platform_instance_id]
+            if len(matches) != 1 or (
+                platform is not None and matches[0] is not platform
+            ):
+                break
+            platform = matches[0]
+            meta = platform.meta()
+            if getattr(meta, "support_proactive_message", False) is not True:
+                break
+            if not _private_recipient(getattr(meta, "name", None), admin_id):
+                continue
+            try:
+                async with asyncio.timeout(10):
+                    ok = await send(
+                        f"{platform_instance_id}:FriendMessage:{admin_id}",
+                        _plain_chain(message),
+                    )
+                if ok is not False:
+                    sent += 1
+            except Exception:  # noqa: BLE001, S112 - 单次投递失败保留诊断且不回退原会话
+                continue
+        return sent
 
     async def generate(self, model, system, prompt, contexts):
         response = await self.context.llm_generate(
@@ -27,10 +122,9 @@ class AstrHost:
         return response.completion_text.strip()
 
     def decisions(self):
-        return [
-            {"id": p.meta().id, "name": p.meta().id}
-            for p in self.context.provider_manager.decision_provider_insts
-        ]
+        manager = getattr(self.context, "provider_manager", None)
+        insts = getattr(manager, "decision_provider_insts", None) or []
+        return [{"id": p.meta().id, "name": p.meta().id} for p in insts]
 
     async def judge(self, model, rule, payload):
         from astrbot.api.provider import DecisionBooleanQuestion, DecisionChoiceQuestion

@@ -26,7 +26,78 @@ async def test_new_install_and_reload(tmp_path):
 
     fresh = await snapshot()
     assert fresh["personas"] == fresh["bindings"] == []
+    assert fresh["settings"]["notify_admin_on_error"] is False
     assert fresh == await snapshot()
+
+
+async def test_notify_admin_setting_upgrade_validation_and_persistence(tmp_path, host):
+    import json
+    import sqlite3
+    from contextlib import closing
+    from uuid import uuid4
+
+    from reverse.service import initial_state
+
+    # 模拟旧版数据库：settings 中没有 notify_admin_on_error。
+    legacy = initial_state()
+    legacy["settings"].pop("notify_admin_on_error")
+    api = Reverse(tmp_path, host)
+    with closing(sqlite3.connect(api.store.path)) as db, db:
+        db.execute("UPDATE state SET data=? WHERE id=1", (json.dumps(legacy),))
+
+    upgraded = Reverse(tmp_path, host)
+    snap = (await upgraded.dispatch("root", {"action": "snapshot"}))["data"]
+    assert snap["settings"]["notify_admin_on_error"] is False
+
+    # 非布尔值拒绝。
+    for bad in (1, "true", None):
+        err = await upgraded.dispatch(
+            "root",
+            {
+                "action": "settings.update",
+                "version": snap["version"],
+                "request_id": uuid4().hex,
+                "payload": {"notify_admin_on_error": bad},
+            },
+        )
+        assert err["error"]["code"] == "validation_error"
+        assert err["error"]["field"] == "notify_admin_on_error"
+
+    # 开启并持久化，重载后保持开启。
+    saved = await upgraded.dispatch(
+        "root",
+        {
+            "action": "settings.update",
+            "version": snap["version"],
+            "request_id": uuid4().hex,
+            "payload": {"notify_admin_on_error": True},
+        },
+    )
+    assert saved["ok"] and saved["data"]["settings"]["notify_admin_on_error"] is True
+
+    reloaded = Reverse(tmp_path, host)
+    after = (await reloaded.dispatch("root", {"action": "snapshot"}))["data"]
+    assert after["settings"]["notify_admin_on_error"] is True
+
+    # 清空数据恢复默认关闭。
+    preview = (await reloaded.dispatch("root", {"action": "data.clear_preview"}))[
+        "data"
+    ]
+    cleared = await reloaded.dispatch(
+        "root",
+        {
+            "action": "data.clear_all",
+            "version": after["version"],
+            "request_id": uuid4().hex,
+            "payload": {
+                "confirm_text": "CLEAR_ALL",
+                "impact_id": preview["impact_id"],
+            },
+        },
+    )
+    assert (
+        cleared["ok"] and cleared["data"]["settings"]["notify_admin_on_error"] is False
+    )
 
 
 @pytest.mark.parametrize(

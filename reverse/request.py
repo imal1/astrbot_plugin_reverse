@@ -1,14 +1,30 @@
 """限定到宿主已解析的人格正文和开场示例。"""
 
+DIAGNOSTIC = "人格段或开场示例归属不明，已停止本次请求。请检查其他插件的提示词改写。"
+ADMIN_NOTICE = (
+    "反差 · 人格兼容检查失败，已停止本次请求。"
+    "请前往反差管理页查看运行诊断，并检查其他插件的提示词改写。"
+)
+
 
 class Incompatible(Exception):
     """不能可靠定位原生内容时终止本轮。"""
 
 
+def persona_tag(body):
+    return f"<persona_instructions>\n{body}\n</persona_instructions>" if body else ""
+
+
 def persona_block(body):
-    return (
-        f"\n<persona_instructions>\n{body}\n</persona_instructions>\n" if body else ""
-    )
+    return f"\n{persona_tag(body)}\n" if body else ""
+
+
+def _unwrapped(block):
+    if block.startswith("\n<persona_instructions>\n") and block.endswith(
+        "\n</persona_instructions>\n"
+    ):
+        return block[1:-1]
+    return block
 
 
 def messages(pairs):
@@ -21,12 +37,13 @@ def messages(pairs):
 
 def replace_persona(req, original, examples, body, pairs):
     prompt = req.system_prompt or ""
-    count = int(bool(original))
+    target = _unwrapped(original)
+    count = int(bool(target))
     extra = req.contexts[len(examples) : len(examples) + 2]
     if (
         prompt.count("<persona_instructions>") != count
         or prompt.count("</persona_instructions>") != count
-        or (original and original not in prompt)
+        or (target and target not in prompt)
         or req.contexts[: len(examples)] != examples
         or (
             [m.get("role") for m in extra] == ["user", "assistant"]
@@ -36,8 +53,15 @@ def replace_persona(req, original, examples, body, pairs):
     ):
         raise Incompatible
     prefix = messages(pairs)
-    new = persona_block(body)
-    req.system_prompt = prompt.replace(original, new, 1) if original else prompt + new
+    if target:
+        if body:
+            req.system_prompt = prompt.replace(target, persona_tag(body), 1)
+        elif original in prompt:
+            req.system_prompt = prompt.replace(original, "", 1)
+        else:
+            req.system_prompt = prompt.replace(target, "", 1)
+    else:
+        req.system_prompt = prompt + persona_block(body)
     req.contexts[: len(examples)] = prefix
 
 
@@ -51,7 +75,21 @@ def scene_target(event):
     return None
 
 
-async def handle_request(manager, event, req, body, pairs, diagnose, current=None):
+async def fail_request(event, diagnose, notify=None):
+    # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。
+    event.stop_event()
+    diagnose(DIAGNOSTIC)
+    if notify:
+        try:
+            await notify()
+        except Exception:  # noqa: BLE001, S110 - 通知失败只保留本地诊断，禁止回退原会话
+            pass
+    return False
+
+
+async def handle_request(
+    manager, event, req, body, pairs, diagnose, current=None, notify=None
+):
     original, examples = "", []
     try:
         if req.conversation:
@@ -78,17 +116,7 @@ async def handle_request(manager, event, req, body, pairs, diagnose, current=Non
             body, pairs = result
         replace_persona(req, original, examples, body, pairs)
     except Exception:  # noqa: BLE001 - 宿主和第三方插件异常必须阻止混合请求
-        # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。
-        event.stop_event()
-        diagnose(
-            "人格段或开场示例归属不明，已停止本次请求。请检查其他插件的提示词改写。"
-        )
-        await event.send(
-            event.plain_result(
-                "反差 · 人格兼容检查失败，本次请求已停止，请联系管理员。"
-            )
-        )
-        return False
+        return await fail_request(event, diagnose, notify)
     return True
 
 

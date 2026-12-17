@@ -55,15 +55,15 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .dot{display:block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .ok .dot{background:var(--green)}
 .dot.on{background:#20ad83;box-shadow:0 0 0 4px var(--pale)}
-input:not([type=checkbox]),textarea,select{border:1px solid var(--edge);border-radius:var(--small);background-color:var(--paper);width:100%;padding:9px 12px;font-size:15px;line-height:1.6;outline:0;transition:border-color var(--fast),box-shadow var(--fast)}
-input:not([type=checkbox]),select{min-height:42px}
+input:not([type=checkbox]):not([type=radio]),textarea,select{border:1px solid var(--edge);border-radius:var(--small);background-color:var(--paper);width:100%;padding:9px 12px;font-size:15px;line-height:1.6;outline:0;transition:border-color var(--fast),box-shadow var(--fast)}
+input:not([type=checkbox]):not([type=radio]),select{min-height:42px}
 input::placeholder,textarea::placeholder{color:#728198}
-input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px}
+input[type=checkbox],input[type=radio]{accent-color:var(--blue);width:16px;height:16px;flex:none}
 textarea{display:block;resize:vertical;min-height:90px}
 select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2364758b' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px;text-overflow:ellipsis}
 select.auto{width:auto;max-width:100%;min-height:36px;font-size:var(--label);padding:5px 32px 5px 12px}
 select:disabled,input:disabled{cursor:default;opacity:.65}
-input:not([type=checkbox]):focus,textarea:focus,select:focus{border-color:#7596ef;box-shadow:0 0 0 3px #3566e312}
+input:not([type=checkbox]):not([type=radio]):focus,textarea:focus,select:focus{border-color:#7596ef;box-shadow:0 0 0 3px #3566e312}
 .field{display:grid;min-width:0;gap:8px}
 .field>label,.label,summary{font-weight:500;font-size:var(--label)}
 .field>label{display:flex;gap:6px;align-items:center}
@@ -290,7 +290,7 @@ button.primary:not(:disabled):hover{background:var(--strong);color:white}
 .hero .actions .square{flex:none}
 .personas button,nav button{min-height:48px}
 .hero .info button{min-height:28px}
-input:not([type=checkbox]),textarea,select{font-size:16px}
+input:not([type=checkbox]):not([type=radio]),textarea,select{font-size:16px}
 .chatlog .od-row-top{gap:8px}
 .legend{gap:12px}
 .gridrule .od-row:last-child{gap:4px}
@@ -319,6 +319,7 @@ input:not([type=checkbox]),textarea,select{font-size:16px}
 .listhead .ic{border:1px solid var(--line);min-height:26px;border-radius:7px;--od-icon-size:16px}
 .composer textarea{font-size:14px}
 .service .dot.red{background:var(--red)}
+.service .dot.amber{background:var(--warn)}
 .bar .tabs{flex:none}
 .hero .info .quiet .od-icon:last-child{--od-icon-size:14px}
 .od-stat span{font-size:var(--label)}

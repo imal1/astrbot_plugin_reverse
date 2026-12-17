@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from reverse.request import Incompatible, replace_persona
+from reverse.request import Incompatible, persona_block, replace_persona
 
 
 def block(body):
@@ -94,12 +94,176 @@ async def test_ambiguous_host_hook_stops_inference_without_echoing_content():
     )
     diagnostics = []
     host = SimpleNamespace(resolve_selected_persona=selected)
-    await handle_request(host, event, req, "反差正文", [], diagnostics.append)
-    assert stopped and diagnostics and notices
-    assert all(
-        "正文" not in msg and "其他注入" not in msg for msg in notices + diagnostics
-    )
+    applied = await handle_request(host, event, req, "反差正文", [], diagnostics.append)
+    assert applied is False and stopped and diagnostics and not notices
+    assert all("正文" not in msg and "其他注入" not in msg for msg in diagnostics)
     assert req.system_prompt == block("其他注入")
+
+
+@pytest.mark.parametrize(
+    "make_prompt",
+    [
+        lambda original: (original.rstrip() + "\n\n工具说明").lstrip(),
+        lambda original: original.lstrip() + "工具说明",
+        lambda original: "前置提示" + original.lstrip() + "工具说明",
+        lambda original: "前置提示" + original.rstrip(),
+        lambda original: "前置提示" + original.rstrip() + "工具说明",
+        lambda original: original.strip(),
+        lambda original: "前置提示" + original.strip() + "工具说明",
+    ],
+)
+def test_replace_persona_allows_trimmed_outer_newlines(make_prompt):
+    original = persona_block("原正文")
+    prompt = make_prompt(original)
+    history = {"role": "user", "content": "历史消息"}
+    examples = [
+        {"role": "user", "content": "原问", "_no_save": True},
+        {"role": "assistant", "content": "原答", "_no_save": True},
+    ]
+    tools = object()
+    req = SimpleNamespace(
+        system_prompt=prompt, contexts=[*examples, history], func_tool=tools
+    )
+    replace_persona(req, original, examples, "新正文", [("新问", "新答")])
+    assert req.system_prompt == prompt.replace("原正文", "新正文")
+    assert req.contexts == [
+        {"role": "user", "content": "新问", "_no_save": True},
+        {"role": "assistant", "content": "新答", "_no_save": True},
+        history,
+    ]
+    assert req.contexts[-1] is history and req.func_tool is tools
+
+
+async def test_handle_request_preserves_prompt_history_tools_and_persona_id_on_trimmed_newlines():
+    from reverse.request import handle_request
+
+    original = persona_block("原正文")
+    prompt = (original.rstrip() + "\n\n工具说明").lstrip()
+    examples = [
+        {"role": "user", "content": "原问", "_no_save": True},
+        {"role": "assistant", "content": "原答", "_no_save": True},
+    ]
+    history = {"role": "user", "content": "继续聊"}
+    tools = object()
+    extras = {"_trace_persona_id": "native-1"}
+
+    async def selected(**kwargs):
+        return (
+            "native-1",
+            {"prompt": "原正文", "_begin_dialogs_processed": examples},
+            False,
+        )
+
+    event = SimpleNamespace(
+        get_extra=extras.get,
+        get_platform_name=lambda: "qq",
+        unified_msg_origin="qq1:FriendMessage:u1",
+        stop_event=lambda: pytest.fail("should not stop"),
+        send=lambda _: pytest.fail("should not send"),
+    )
+    req = SimpleNamespace(
+        system_prompt=prompt,
+        contexts=[*examples, history],
+        conversation=object(),
+        func_tool=tools,
+    )
+    diagnostics = []
+    applied = await handle_request(
+        SimpleNamespace(resolve_selected_persona=selected),
+        event,
+        req,
+        "反差正文",
+        [("反差问", "反差答")],
+        diagnostics.append,
+    )
+    assert applied is True and not diagnostics
+    assert req.system_prompt == prompt.replace("原正文", "反差正文")
+    assert req.contexts == [
+        {"role": "user", "content": "反差问", "_no_save": True},
+        {"role": "assistant", "content": "反差答", "_no_save": True},
+        history,
+    ]
+    assert req.contexts[-1] is history
+    assert req.func_tool is tools
+    assert extras["_trace_persona_id"] == "native-1"
+
+
+@pytest.mark.parametrize(
+    "original_body,prompt",
+    [
+        ("原正文", block("原正文").strip() * 2),
+        ("原正文", "只有工具说明"),
+        ("", "<persona_instructions>\n原正文\n</persona_instructions>"),
+        ("原正文", "<persona_instructions>\n改过正文\n</persona_instructions>"),
+        ("原正文", "<persona_instructions>原正文\n</persona_instructions>"),
+        ("原正文", "<persona_instructions>\n原正文</persona_instructions>"),
+        ("原正文", "<persona_instructions>\n 原正文\n</persona_instructions>"),
+        ("原正文", "<persona_instructions>\n原正文 \n</persona_instructions>"),
+        ("原正文", "<persona_instructions>\n\n原正文\n</persona_instructions>"),
+        (" 原正文 ", "<persona_instructions>\n原正文\n</persona_instructions>"),
+    ],
+)
+def test_replace_persona_rejects_inner_or_structural_changes(original_body, prompt):
+    original = persona_block(original_body)
+    history = [{"role": "user", "content": "问题"}]
+    req = SimpleNamespace(system_prompt=prompt, contexts=history.copy())
+    with pytest.raises(Incompatible):
+        replace_persona(req, original, [], "新正文", [("问", "答")])
+    assert req.system_prompt == prompt and req.contexts == history
+
+
+async def test_handle_request_rejects_persona_id_or_example_mismatch_without_partial_rewrite():
+    from reverse.request import handle_request
+
+    original = persona_block("原正文")
+    prompt = (original.rstrip() + "\n\n工具说明").lstrip()
+    native_examples = [
+        {"role": "user", "content": "原问", "_no_save": True},
+        {"role": "assistant", "content": "原答", "_no_save": True},
+    ]
+
+    for trace_id, req_contexts in [
+        ("other-id", list(native_examples)),
+        (
+            "native-1",
+            [
+                {"role": "user", "content": "被改示例", "_no_save": True},
+                {"role": "assistant", "content": "原答", "_no_save": True},
+            ],
+        ),
+    ]:
+        stopped = []
+        diagnostics = []
+
+        async def selected(**kwargs):
+            return (
+                "native-1",
+                {"prompt": "原正文", "_begin_dialogs_processed": native_examples},
+                False,
+            )
+
+        event = SimpleNamespace(
+            get_extra=lambda name, tid=trace_id: tid,
+            get_platform_name=lambda: "qq",
+            unified_msg_origin="qq1:FriendMessage:u1",
+            stop_event=lambda s=stopped: s.append(True),
+            send=lambda _: pytest.fail("must not send to original session"),
+        )
+        req = SimpleNamespace(
+            system_prompt=prompt,
+            contexts=list(req_contexts),
+            conversation=object(),
+        )
+        applied = await handle_request(
+            SimpleNamespace(resolve_selected_persona=selected),
+            event,
+            req,
+            "反差正文",
+            [("新问", "新答")],
+            diagnostics.append,
+        )
+        assert applied is False and stopped and diagnostics
+        assert req.system_prompt == prompt and req.contexts == req_contexts
 
 
 @pytest.mark.parametrize("count", [0, 2])

@@ -84,3 +84,140 @@ test('同页放弃更改会丢弃表单，再次输入后恢复离开确认', as
   fireEvent.click(screen.getByText('场景绑定'))
   expect(screen.getByText('放弃更改')).toBeTruthy()
 })
+
+test('左侧主导航为 5 个大 Tab，服务状态入口直达运行记录的运行诊断与融合缓存', async () => {
+  const withDiag = {
+    ...empty,
+    diagnostics: [{ status: 'error', message: '检测到兼容异常' }],
+    personas: [
+      {
+        id: 'p1',
+        name: '霜月',
+        body: '正文',
+        fixed_settings: '',
+        base_persona_id: 'b1',
+        examples: [],
+        example_mode: 'follow_persona',
+        example_stage: 'full',
+        content_revision: 1,
+        growth: {
+          x: 65,
+          h: 50,
+          c: 20,
+          trend: 'up',
+          initial: { x: 50, h: 50, c: 0, trend: 'flat' },
+          progress_revision: 1,
+          enabled: true,
+          difficulty: 'normal',
+          min_degree: 1,
+          max_degree: 100,
+          direction: 'both',
+          completion_threshold: null,
+          guide: '',
+          protection_enabled: false,
+          completion_active: false,
+          protected_x_floor: null,
+          protected_h_floor: null,
+          paused_reason: null,
+          access_mode: 'all',
+          access_members: [],
+          default_weight: 1,
+          member_weights: [],
+        },
+        fusion_cache: {
+          status: 'ready',
+          source: 'fusion',
+          last_error: null,
+          updated_at: 1000,
+          fused_x: 65,
+        },
+      },
+    ],
+    host_meta: {
+      ...empty.host_meta,
+      base_personas: [{ id: 'b1', name: '基础', body: '原', examples: [] }],
+      chat_models: [{ id: 'm1', name: 'Model 1' }],
+      decision_models: [{ id: 'd1', name: 'Decision 1' }],
+    },
+  }
+  const apiPost = vi.fn(async (_, { action }) => {
+    if (action === 'snapshot') return { ok: true, data: withDiag }
+    if (action === 'growth.logs') return { ok: true, data: { records: [], sources: [], event_types: [] } }
+    return { ok: true, data: withDiag }
+  })
+  vi.stubGlobal('AstrBotPluginView', { apiPost, ready: async () => {} })
+  vi.stubGlobal('scrollTo', vi.fn())
+  render(<App />)
+
+  await screen.findByRole('button', { name: '插件设置' })
+  const navButtons = Array.from(document.querySelectorAll('#rail nav button')).map((b) => b.textContent)
+  expect(navButtons).toEqual(['反差人格', '场景绑定', '养成配置', '运行记录', '插件设置'])
+
+  // 点击侧边栏服务状态直达运行诊断与融合缓存
+  fireEvent.click(document.querySelector('#rail .service')!)
+  const diagTab = screen.getByRole('tab', { name: /运行诊断与融合缓存/ })
+  expect(diagTab.getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByText('检测到兼容异常')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '融合缓存' })).toBeTruthy()
+
+  // 切回养成进度与曲线可见 4 项共同进度指标与曲线区
+  fireEvent.click(screen.getByRole('tab', { name: '养成进度与曲线' }))
+  expect(screen.getByText('65%')).toBeTruthy()
+  expect(screen.getByText('习惯值')).toBeTruthy()
+  expect(screen.getByText('固化程度')).toBeTruthy()
+  expect(screen.getByText('变化趋势')).toBeTruthy()
+  expect(await screen.findByText('共同进度曲线')).toBeTruthy()
+})
+
+test('零人格时点击服务状态仍可直达运行诊断与融合缓存', async () => {
+  const apiPost = vi.fn().mockResolvedValue({
+    ok: true,
+    data: { ...empty, diagnostics: [{ status: 'error', message: '尚未配置聊天模型' }] },
+  })
+  vi.stubGlobal('AstrBotPluginView', { apiPost, ready: async () => {} })
+  vi.stubGlobal('scrollTo', vi.fn())
+  render(<App />)
+
+  await screen.findByRole('button', { name: '插件设置' })
+  fireEvent.click(document.querySelector('#rail .service')!)
+  expect(screen.getByRole('tab', { name: /运行诊断与融合缓存/ }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByText('尚未配置聊天模型')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '融合缓存' })).toBeTruthy()
+})
+
+test('缺少聊天模型时侧栏与运行诊断统一显示待配置，配置后显示服务正常', async () => {
+  vi.stubGlobal('AstrBotPluginView', {
+    apiPost: vi.fn().mockResolvedValue({ ok: true, data: empty }),
+    ready: async () => {},
+  })
+  vi.stubGlobal('scrollTo', vi.fn())
+  const { unmount } = render(<App />)
+
+  await screen.findByRole('button', { name: '插件设置' })
+  const railStatus = document.querySelector('#rail .service')!
+  expect(railStatus.textContent).toContain('待配置')
+  expect(railStatus.querySelector('.dot.amber')).toBeTruthy()
+  fireEvent.click(railStatus)
+  expect(screen.getAllByText('待配置').length).toBeGreaterThanOrEqual(2)
+  expect(screen.getByText('未检测到聊天模型，请在 AstrBot 配置后刷新。')).toBeTruthy()
+  expect(screen.queryByText('服务正常')).toBeNull()
+  unmount()
+
+  vi.stubGlobal('AstrBotPluginView', {
+    apiPost: vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        ...empty,
+        host_meta: { ...empty.host_meta, chat_models: [{ id: 'm1', name: 'Model 1' }] },
+      },
+    }),
+    ready: async () => {},
+  })
+  render(<App />)
+  await screen.findByRole('button', { name: '插件设置' })
+  const healthyRail = document.querySelector('#rail .service')!
+  expect(healthyRail.textContent).toContain('服务正常')
+  expect(healthyRail.querySelector('.dot.on')).toBeTruthy()
+  fireEvent.click(healthyRail)
+  expect(screen.getAllByText('服务正常').length).toBeGreaterThanOrEqual(2)
+})
