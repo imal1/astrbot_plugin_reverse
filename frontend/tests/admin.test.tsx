@@ -133,3 +133,120 @@ test('彻底清除先列出实际范围，取消保留', async () => {
   fireEvent.click(screen.getByText('取消'))
   expect(write).not.toHaveBeenCalled()
 })
+
+test('具体决策模型失效后保留原选择并提示重选，显式改为跟随默认后才保存空 ID', async () => {
+  const snapshot: Snapshot = {
+    ...state,
+    settings: { ...state.settings, eval_model_mode: 'decision', eval_model_id: 'removed' },
+    host_meta: { ...state.host_meta, decision_models: [] },
+  }
+  const write = vi.fn(async (_action, settings) => ({ ...snapshot, settings }))
+  render(<SettingsPage state={snapshot} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
+  const select = screen.getByLabelText('决策模型') as HTMLSelectElement
+  expect(select.value).toBe('removed')
+  expect(screen.queryByText(/当前将跟随 AstrBot 默认决策模型/)).toBeNull()
+  expect(screen.getByText(/已选评估模型不可用，请重新选择/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
+  fireEvent.click(screen.getByRole('button', { name: '确认' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('请重新选择')
+  expect(write).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: '取消' }))
+  fireEvent.change(select, { target: { value: '' } })
+  expect(screen.getByText(/当前将跟随 AstrBot 默认决策模型/)).toBeTruthy()
+  expect(screen.queryByText(/已选评估模型不可用/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
+  fireEvent.click(screen.getByRole('button', { name: '确认' }))
+  await vi.waitFor(() => expect(write).toHaveBeenCalledWith(
+    'settings.update',
+    expect.objectContaining({ eval_model_mode: 'decision', eval_model_id: null }),
+  ))
+})
+
+test('插件设置支持发送报错给管理员默认关闭、记忆联动改名与评估模型 Radio 二选一', async () => {
+  const settingsState = {
+    ...state,
+    settings: {
+      enabled: true,
+      command_enabled: true,
+      fusion_model_id: null,
+      eval_model_mode: 'decision',
+      eval_model_id: null,
+      eval_every_turns: 5,
+      eval_idle_minutes: 10,
+      memory_linkage_enabled: false,
+      memory_source_id: null,
+    },
+    host_meta: {
+      platforms: [],
+      base_personas: [],
+      chat_models: [{ id: 'chat-a', name: 'Chat A' }],
+      decision_models: [{ id: 'dec-a', name: 'Decision A' }],
+      memory_sources: [source],
+    },
+  } as unknown as Snapshot
+  const write = vi.fn(async (_action, payload) => ({
+    ...settingsState,
+    settings: payload,
+  }))
+  render(<SettingsPage state={settingsState} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
+
+  // 不再包含运行诊断和融合缓存（已整合到运行记录）
+  expect(screen.queryByRole('heading', { name: '运行诊断' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: '融合缓存' })).toBeNull()
+
+  // 记忆联动改名（需求 6）
+  expect(screen.queryByText('允许只读联动')).toBeNull()
+  expect(screen.getByRole('switch', { name: '启用记忆联动' })).toBeTruthy()
+  expect(screen.getByText(/不修改原记忆库/)).toBeTruthy()
+
+  // Issue #23：旧配置缺失 notify_admin_on_error 时默认关闭，开启后提交持久化
+  const notifySwitch = screen.getByRole('switch', { name: '发送报错给管理员' })
+  expect(notifySwitch.getAttribute('aria-checked')).toBe('false')
+  fireEvent.click(notifySwitch)
+  expect(notifySwitch.getAttribute('aria-checked')).toBe('true')
+
+  // 需求 5：决策模型 Radio + 选择具体决策模型并保存回显
+  const decisionRadio = screen.getByRole('radio', { name: /AstrBot 决策模型/ }) as HTMLInputElement
+  const llmRadio = screen.getByRole('radio', { name: /独立 LLM/ }) as HTMLInputElement
+  expect(decisionRadio.checked).toBe(true)
+  expect(llmRadio.checked).toBe(false)
+  const decisionSelect = screen.getByLabelText('决策模型') as HTMLSelectElement
+  expect(decisionSelect.value).toBe('')
+  expect(screen.getByText('跟随 AstrBot 默认决策模型')).toBeTruthy()
+  fireEvent.change(decisionSelect, { target: { value: 'dec-a' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认' }))
+  await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+  expect(write).toHaveBeenLastCalledWith(
+    'settings.update',
+    expect.objectContaining({
+      notify_admin_on_error: true,
+      eval_model_mode: 'decision',
+      eval_model_id: 'dec-a',
+    }),
+  )
+  expect((screen.getByLabelText('决策模型') as HTMLSelectElement).value).toBe('dec-a')
+
+  // 切换到独立 LLM：必选具体聊天模型，未选时拦截保存，选择后保存回显
+  fireEvent.click(llmRadio)
+  expect(llmRadio.checked).toBe(true)
+  const llmSelect = screen.getByLabelText('独立评估模型') as HTMLSelectElement
+  expect(llmSelect.value).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('评估模型')
+  expect(write).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: '取消' }))
+  fireEvent.change(llmSelect, { target: { value: 'chat-a' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认' }))
+  await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+  expect(write).toHaveBeenLastCalledWith(
+    'settings.update',
+    expect.objectContaining({
+      eval_model_mode: 'custom_llm',
+      eval_model_id: 'chat-a',
+    }),
+  )
+  expect((screen.getByLabelText('独立评估模型') as HTMLSelectElement).value).toBe('chat-a')
+})

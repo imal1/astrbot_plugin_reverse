@@ -16,18 +16,19 @@ import logo from '../../logo.png'
 import { request, failure } from './lib/bridge'
 import { GrowthPage } from './Growth'
 import { SettingsPage } from './Settings'
-import { Records } from './Records'
+import { RecordsPage, type RecordsTab } from './Records'
 import { ImportDialog } from './Sharing'
 import { Editor } from './Editor'
 import { Overview, unhealthy } from './Overview'
 import { Bindings } from './Bindings'
+import { GuideDrawer } from './Guide'
 import { Modal, range } from './ui'
 import type { Snapshot, Write } from './types'
 const pages = [
   ['反差人格', Drama],
   ['场景绑定', Network],
-  ['反差养成', Sprout],
-  ['养成记录', ChartNoAxesCombined],
+  ['养成配置', Sprout],
+  ['运行记录', ChartNoAxesCombined],
   ['插件设置', Settings2],
 ] as const
 export function App() {
@@ -35,6 +36,7 @@ export function App() {
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [page, setPage] = useState(0),
+    [recordsTab, setRecordsTab] = useState<RecordsTab>('progress'),
     [id, setId] = useState(''),
     [editing, setEditing] = useState(false),
     [dirty, setDirty] = useState(false),
@@ -122,10 +124,11 @@ export function App() {
     if (dirty) setLeave(() => run)
     else run()
   }
-  function go(next: number, selected = id, edit = false) {
+  function go(next: number, selected = id, edit = false, nextRecordsTab?: RecordsTab) {
     snapshotRequest.current++
     setRevision((v) => v + 1)
     setPage(next)
+    if (next === 3) setRecordsTab(nextRecordsTab ?? 'progress')
     setId(selected)
     setEditing(edit)
     setDrawer(false)
@@ -204,7 +207,7 @@ export function App() {
           <path d="M0 22 Q60 0 124 28 T230 14V50H0" fill="#eef4ff" />
           <path d="M0 32 Q64 54 134 26 T230 33V50H0" fill="#f8fbff" />
         </svg>
-        <button className="service" onClick={() => guard(() => go(4))}>
+        <button className="service" onClick={() => guard(() => go(3, id, false, 'diagnostics'))}>
           <i className={'dot ' + (status === '服务正常' ? 'on' : 'red')} />
           {status}
           <ChevronRight className="end" />
@@ -276,17 +279,18 @@ export function App() {
             <Bindings
               personas={state.personas}
               bindings={state.bindings}
+              knownScenes={state.known_scenes}
               platforms={state.host_meta.platforms}
               enabled={state.settings.enabled}
               selected={selected?.id}
               save={write}
             />
           )}
-          {(page === 2 || page === 3) && (
+          {page === 2 && (
             <div className="adminStack">
               <header className="hero">
                 <div className="grow">
-                  <h1>{pages[page][0]}</h1>
+                  <h1>{pages[2][0]}</h1>
                   <p className="sub">
                     {current ? range(state.bindings, current.id) : '还没有反差人格'} ·
                     每份人格共享一组进度
@@ -299,7 +303,7 @@ export function App() {
                       value={current.id}
                       onChange={(e) => {
                         const value = e.target.value
-                        guard(() => go(page, value))
+                        guard(() => go(2, value))
                       }}
                     >
                       {state.personas.map((p) => (
@@ -317,7 +321,7 @@ export function App() {
                     新建反差人格
                   </button>
                 </section>
-              ) : page === 2 ? (
+              ) : (
                 <GrowthPage
                   key={current.id}
                   state={state}
@@ -326,11 +330,21 @@ export function App() {
                   write={write}
                   dirty={trackDraft}
                   open={open}
+                  viewRecords={() => guard(() => go(3, current.id, false, 'progress'))}
                 />
-              ) : (
-                <Records key={current.id} persona={current} />
               )}
             </div>
+          )}
+          {page === 3 && (
+            <RecordsPage
+              state={state}
+              persona={current}
+              tab={recordsTab}
+              setTab={setRecordsTab}
+              selectPersona={(value) => guard(() => go(3, value, false, recordsTab))}
+              open={open}
+              write={write}
+            />
           )}
           {page === 4 && (
             <SettingsPage state={state} write={write} dirty={trackDraft} cleared={() => go(0, '')} />
@@ -340,13 +354,7 @@ export function App() {
           )}
         </div>
       </main>
-      {guide && (
-        <Modal title="使用指南" close={() => setGuide(false)}>
-          <p>在反差人格页新建或导入，填写名称和正文。预览使用当前草稿，Enter 发送，Shift+Enter 换行。</p>
-          <p>保存后前往场景绑定。私聊按用户，群聊按整个群，具体对象的规则优先。</p>
-          <p>选择基础人格即可配置融合与养成。同一份人格的所有场景共享进度。</p>
-        </Modal>
-      )}
+      {guide && <GuideDrawer page={page} close={() => setGuide(false)} />}
       {leave && (
         <Modal
           title="离开未保存的草稿？"

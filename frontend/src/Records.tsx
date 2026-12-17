@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { failure, request } from './lib/bridge'
-import type { Logs, LogEntry, Progress, Persona } from './types'
-import { Cell, percent, points } from './ui'
+import { Cache, stageOf, stages } from './Fusion'
+import { unhealthy } from './Overview'
+import type { Logs, LogEntry, Progress, Persona, Snapshot, Write } from './types'
+import { Cell, Modal, percent, points, range } from './ui'
+export type RecordsTab = 'progress' | 'diagnostics'
 const trends = { up: '上升', flat: '平稳', down: '下降' }
 export function Metrics({ value: g }: { value: Progress }) {
   const values = [percent(g.x), percent(g.h), percent(g.c), trends[g.trend]]
@@ -226,5 +229,193 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
         </section>
       )}
     </>
+  )
+}
+
+export function RecordsPage({
+  state,
+  persona,
+  tab,
+  setTab,
+  selectPersona,
+  open,
+  write,
+}: {
+  state: Snapshot
+  persona?: Persona
+  tab: RecordsTab
+  setTab: (next: RecordsTab) => void
+  selectPersona: (id: string) => void
+  open: (id: string) => void
+  write: Write
+}) {
+  const [op, select] = useState<'fusion.rebuild' | 'fusion.clear' | ''>('')
+  const models = state.host_meta.chat_models ?? []
+  const decisionModels = state.host_meta.decision_models ?? []
+  const hasIssue =
+    state.diagnostics.some((d) => d.status === 'error') || state.personas.some(unhealthy)
+  const serviceStatus = !state.settings.enabled
+    ? '插件已停用'
+    : hasIssue
+      ? '运行异常'
+      : '服务正常'
+  const paused = state.personas.filter((p) => p.growth.paused_reason)
+  const healthy = !state.diagnostics.length && models.length > 0 && !paused.length && !hasIssue
+  const titles = {
+    'fusion.clear': '清除全部融合缓存？',
+    'fusion.rebuild': '重新融合全部人格？',
+  }
+  return (
+    <div className="adminStack">
+      <header className="hero">
+        <div className="grow">
+          <h1>运行记录</h1>
+          <p className="sub">
+            {tab === 'progress'
+              ? persona
+                ? range(state.bindings, persona.id) + ' · 每份人格共享一组进度'
+                : '查看养成进度、变化曲线、明细与运行诊断'
+              : '查看运行诊断与各反差人格融合缓存状态'}
+          </p>
+        </div>
+        {tab === 'progress' && persona && (
+          <label className="field">
+            反差人格
+            <select value={persona.id} onChange={(e) => selectPersona(e.target.value)}>
+              {state.personas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </header>
+      <div className="segTabs" role="tablist" aria-label="运行记录视图">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'progress'}
+          className={tab === 'progress' ? 'active' : ''}
+          onClick={() => setTab('progress')}
+        >
+          养成进度与曲线
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'diagnostics'}
+          className={tab === 'diagnostics' ? 'active' : ''}
+          onClick={() => setTab('diagnostics')}
+        >
+          运行诊断与融合缓存
+          {hasIssue && <i className="dot red" aria-hidden="true" />}
+        </button>
+      </div>
+      {tab === 'progress' ? (
+        <div className="adminStack" role="tabpanel" aria-label="养成进度与曲线">
+          {!persona ? (
+            <section className="card empty">
+              <h3>还没有反差人格</h3>
+              <p className="sub">新建反差人格后即可在此查看养成进度、曲线与变化明细。</p>
+              <button className="primary" onClick={() => open('')}>
+                新建反差人格
+              </button>
+            </section>
+          ) : (
+            <>
+              <section className="card">
+                <div className="bar">
+                  <h2>
+                    共同进度 ·{' '}
+                    {persona.base_persona_id ? stages[stageOf(persona.growth.x)][0] : '独立人格'}
+                  </h2>
+                  <span className={'tag ' + (persona.growth.enabled ? 'ok' : 'dim')}>
+                    {persona.growth.enabled ? '养成中' : '未开启'}
+                  </span>
+                  {persona.growth.completion_active && <span className="tag">调教完成保护中</span>}
+                </div>
+                <div className="pad od-stack g16">
+                  <Metrics value={persona.growth} />
+                  <small>
+                    互动与现实时间共同影响表现。短期趋势逐渐减弱，反差程度会向习惯值靠近，固化越高越难反向改变。
+                  </small>
+                  {persona.growth.paused_reason && (
+                    <div className="notice alert">{persona.growth.paused_reason}</div>
+                  )}
+                </div>
+              </section>
+              <Records key={persona.id} persona={persona} />
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="adminStack" role="tabpanel" aria-label="运行诊断与融合缓存">
+          <section className="card">
+            <div className="bar">
+              <h2>运行诊断</h2>
+              <span className={'tag ' + (serviceStatus === '服务正常' ? 'ok' : 'amber')}>
+                {serviceStatus}
+              </span>
+            </div>
+            <div className="pad od-stack g16">
+              <p>
+                {state.settings.enabled ? '反差已启用' : '反差已停用'} ·{' '}
+                {state.host_meta.platforms?.length ?? 0} 个平台实例 · {models.length} 个聊天模型 ·{' '}
+                {decisionModels.length} 个决策模型
+              </p>
+              {state.diagnostics.map((d, i) => (
+                <div className={d.status === 'error' ? 'notice alert' : 'infoBox'} key={i}>
+                  {d.message}
+                </div>
+              ))}
+              {!models.length && (
+                <p className="notice alert">未检测到聊天模型，请在 AstrBot 配置后刷新。</p>
+              )}
+              {paused.map((p) => (
+                <p key={p.id} className="notice alert">
+                  {p.name} · {p.growth.paused_reason}
+                </p>
+              ))}
+              {healthy && <div className="infoBox">当前运行正常，未发现异常诊断记录。</div>}
+              <small>请检查所选模型、基础人格与记忆来源权限后，使用页顶刷新或下方重新融合。</small>
+            </div>
+          </section>
+          <section className="card">
+            <div className="bar">
+              <h2>融合缓存</h2>
+              <button className="btn" onClick={() => select('fusion.rebuild')}>
+                全部重新融合
+              </button>
+              <button className="btn" onClick={() => select('fusion.clear')}>
+                清除全部缓存
+              </button>
+            </div>
+            <div className="rows">
+              {state.personas.map((p) => (
+                <div key={p.id} className="miniRow">
+                  <b>{p.name}</b>
+                  <Cache persona={p} write={write} />
+                </div>
+              ))}
+              {!state.personas.length && <div className="empty">暂无反差人格</div>}
+            </div>
+          </section>
+        </div>
+      )}
+      {op && (
+        <Modal
+          title={titles[op]}
+          label="确认"
+          close={() => select('')}
+          confirm={async () => {
+            await write(op, {})
+            select('')
+          }}
+        >
+          <p>处理全部 {state.personas.length} 份已保存人格，不改变场景绑定或养成进度。</p>
+        </Modal>
+      )}
+    </div>
   )
 }

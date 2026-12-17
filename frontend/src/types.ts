@@ -96,6 +96,7 @@ export type MemorySource = Model & {
 export type Settings = {
   enabled: boolean
   command_enabled: boolean
+  notify_admin_on_error?: boolean
   fusion_model_id: string | null
   eval_model_mode: 'decision' | 'custom_llm'
   eval_model_id: string | null
@@ -109,6 +110,7 @@ export type Snapshot = {
   selected_id?: string
   personas: Persona[]
   bindings: Binding[]
+  known_scenes?: Scene[]
   settings: Settings
   host_meta: {
     platforms: Platform[]
