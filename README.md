@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/images/cover.png" width="100%" alt="反差 Reverse · 群里一本正经，私聊有点犯规。问知秋今晚还看星星吗，群里她说周六八点原地集合，私聊她说今晚想看你脸红。">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/images/cover-mobile.png">
+    <img src="docs/images/cover.png" width="100%" alt="反差 Reverse · 群里一本正经，私聊有点犯规。问知秋今晚还看星星吗，群里她说周六八点原地集合，私聊她说今晚想看你脸红。">
+  </picture>
 </p>
 
 <p align="center">
