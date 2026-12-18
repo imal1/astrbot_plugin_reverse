@@ -73,7 +73,7 @@ export function Modal({
             取消
           </button>
           <button className={danger ? 'btn danger' : 'primary'} disabled={busy || disabled} onClick={submit}>
-            {busy ? '正在提交…' : label}
+            {busy ? '提交中…' : label}
           </button>
         </div>
       )}
@@ -93,9 +93,9 @@ export const points = (value: number) => Number(value.toFixed(2))
 export const percent = (value?: number | null) => (value == null ? '—' : points(value) + '%')
 export const kindName = { private: '私聊', group: '群聊' }
 export const scopeName = {
-  target: '单独指定',
-  platform: '单个平台',
-  all: '所有消息平台',
+  target: '单独绑定',
+  platform: '平台例外',
+  all: '全部平台',
   native: 'AstrBot 原人格',
 }
 export function range(bindings: Binding[], id: string) {
@@ -104,7 +104,7 @@ export function range(bindings: Binding[], id: string) {
   const groups = targets.filter((b) => b.chat_type === 'group').length
   const chats = targets.length - groups
   const defaults = rows.length - targets.length
-  return [chats && `${chats} 段私聊`, groups && `${groups} 个群`, defaults && `${defaults} 条默认绑定`].filter(Boolean).join('、') || '未指定'
+  return [chats && `${chats} 段私聊`, groups && `${groups} 个群`, defaults && `${defaults} 条默认规则`].filter(Boolean).join('、') || '未绑定'
 }
 export function ImpactList({
   impact,
@@ -114,10 +114,10 @@ export function ImpactList({
   personas: { id: string; name: string }[]
 }) {
   const name = (id: string | null) =>
-    id ? (personas.find((p) => p.id === id)?.name ?? '档案已变动，请重新载入') : scopeName.native
+    id ? (personas.find((p) => p.id === id)?.name ?? '档案已有更新，请刷新') : scopeName.native
   return (
     <>
-      <b>{[impact.targets && `${impact.targets} 条专属绑定`, impact.rules && `${impact.rules} 条默认绑定`].filter(Boolean).join('、') || '还没有对话使用这份档案'}</b>
+      <b>{[impact.targets && `${impact.targets} 条单独绑定`, impact.rules && `${impact.rules} 条默认规则`].filter(Boolean).join('、') || '这份档案还没用在任何对话里'}</b>
       {!!impact.bulk_rules?.length && (
         <div className="ruleList">
           {impact.bulk_rules.map((rule, i) => (
@@ -127,7 +127,7 @@ export function ImpactList({
           ))}
         </div>
       )}
-        {impact.rules > 0 && <small>下方只列出已知对话。新开的对话也会按默认规则选角色。</small>}
+        {impact.rules > 0 && <small>下方只显示已知对话。以后新开的对话也会按默认规则选角色。</small>}
       {impact.scenes.length > 0 && <div className="ruleList">
         {impact.scenes.map((s, i) => (
           <div key={i}>

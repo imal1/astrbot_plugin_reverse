@@ -54,7 +54,7 @@ export function Preview({
     clear(text)
     select(k)
     setResult(undefined)
-    if (tab === '实际设定') void load(k)
+    if (tab === '本次设定') void load(k)
   }
   function clear(unsent = '') {
     sequence.current++
@@ -67,9 +67,9 @@ export function Preview({
   async function submit() {
     const question = text.trim()
     if (pending || busy) return
-    if (!question) return setError('先写一句想问角色的话。')
+    if (!question) return setError('先写一句想问的话。')
     const excess = count(question) - 500
-    if (excess > 0) return setError(`每条最多 500 字，请再删掉 ${excess} 字。`)
+    if (excess > 0) return setError(`每条最多 500 字，还需删掉 ${excess} 字。`)
     const current = ++sequence.current
     setPending(question)
     setText('')
@@ -77,7 +77,7 @@ export function Preview({
     try {
       const result = await send({ ...data(), messages, user_message: question })
       if (current !== sequence.current) return
-      if (!result.reply) throw new Error(result.error || '没收到回复。刚才那句话还在，可以再发一次。')
+      if (!result.reply) throw new Error(result.error || '没收到回复。那句话还在输入框里，可以再发一次。')
       setMessages([...messages, { user: question, assistant: result.reply }])
       setResult(result)
     } catch (e) {
@@ -90,18 +90,18 @@ export function Preview({
     }
   }
   return (
-    <Modal drawer title={'试聊间 · ' + (draft.name || '未命名草稿')} close={onClose}>
+    <Modal drawer title={'试聊 · ' + (draft.name || '未命名档案')} close={onClose}>
       <div className="preview" id="preview">
         <div className="bar">
           <div className="tabs od-row">
-            {['试聊', '实际设定', '对照原文'].map((t) => (
+            {['试聊', '本次设定', '两版原文'].map((t) => (
               <button
                 key={t}
                 aria-pressed={t === tab}
                 className={t === tab ? 'sel' : ''}
                 onClick={() => {
                   setTab(t)
-                  if (t === '实际设定' && !result && !pending && !busy) void load()
+                  if (t === '本次设定' && !result && !pending && !busy) void load()
                 }}
               >
                 {t}
@@ -113,54 +113,54 @@ export function Preview({
           {draft.base_persona_id ? (
             <select
               className="grow"
-              aria-label="这次试哪一档"
+              aria-label="试试哪一档"
               value={stage}
               onChange={(e) => switchStage(e.target.value as Stage | '')}
             >
               <option value="">
-                现在 · {stages[stageOf(value)][0]} {percent(value)}
+                当前 · {stages[stageOf(value)][0]} {percent(value)}
               </option>
               <StageOptions />
             </select>
           ) : (
-            <span>只用私下的设定</span>
+            <span>只用另一面</span>
           )}
           {tab === '试聊' && (
             <button className="quiet end" disabled={!pending && !messages.length} onClick={() => clear()}>
               <Trash2 />
-              清空对话
+              清空试聊
             </button>
           )}
-          {tab === '实际设定' && (
+          {tab === '本次设定' && (
             <button disabled={!!pending || busy} className="quiet end" onClick={() => void load()}>
-              {draft.base_persona_id ? '重新合成' : '再看一遍设定'}
+              {draft.base_persona_id ? '重新合成' : '刷新设定'}
             </button>
           )}
         </div>
         {result?.error && (
           <div role="alert" className="notice alert">
-            {result.error} 这次先用{sources[result.source]}。
+            {result.error} 暂用{sources[result.source]}。
           </div>
         )}
         {busy && (
           <div className="notice" role="status">
-            正在准备这次试聊的设定…
+            正在准备本次试聊…
           </div>
         )}
-        {tab === '对照原文' ? (
+        {tab === '两版原文' ? (
           <div className="pad compare">
             {draft.base_persona_id && <>
               <h3>平日的模样 · {base?.name ?? '已失效'}</h3>
               {base && <p className="raw">{base.body}</p>}
             </>}
-            <h3>私下的模样</h3>
+            <h3>藏起的那一面</h3>
             <p className="raw">{draft.body}</p>
-            <h3>始终不变的事</h3>
+            <h3>不变的底色</h3>
             <p className="raw">{draft.fixed_settings || '留空'}</p>
           </div>
-        ) : tab === '实际设定' ? (
+        ) : tab === '本次设定' ? (
           <div className="pad compare">
-            {pending && '正在等角色回复…'}
+            {pending && '正在等回复…'}
             {error && (
               <p className="err" role="alert">
                 {error}
@@ -168,18 +168,18 @@ export function Preview({
             )}
             {result && (
               <>
-                <h3>本轮正文来自 · {sources[result.source]}</h3>
+                <h3>本次正文 · {sources[result.source]}</h3>
                 <p className="raw">{result.body}</p>
                 <h3>
-                  送给模型的台词 · 平日 {result.base_count} 组 / 私下 {result.reverse_count} 组
+                  送给模型的示例 · 平日 {result.base_count} 组 / 另一面 {result.reverse_count} 组
                 </h3>
                 {result.examples.length === 0
                   ? draft.example_mode === 'disabled'
-                    ? '已关闭台词样本'
-                    : '没有选到完整的问答'
+                    ? '示例对白已停用'
+                    : '没有可用的完整问答'
                   : result.examples.map((pair, i) => (
                       <p className="raw" key={i}>
-                        <b>{pair.source === 'base' ? '平日' : '私下'}</b>
+                        <b>{pair.source === 'base' ? '平日' : '另一面'}</b>
                         <br />
                         对方　{pair.user}
                         <br />
@@ -195,13 +195,13 @@ export function Preview({
               <ConversationContent className="od-stack pad g16">
                 {!messages.length && !pending && (
                   <div className="empty">
-                    <h3>试着问问{draft.name || '这个角色'}吧</h3>
+                    <h3>想和{draft.name || '这个角色'}聊点什么？</h3>
                     {draft.base_persona_id && <p>{stages[stage || stageOf(value)][2]}。</p>}
-                    <p>消息会发给聊天模型，可能产生费用。</p>
-                    {draft.base_persona_id && <p>换档会清掉上段对话。留在输入框里的问题可以接着用。</p>}
+                    <p>试聊会调用聊天模型，可能产生费用。</p>
+                    {draft.base_persona_id && <p>换档会清空这段试聊。还没发的那句，留给下一档。</p>}
                   </div>
                 )}
-                {[...messages, ...(pending ? [{ user: pending, assistant: '正在打字…' }] : [])].map(
+                {[...messages, ...(pending ? [{ user: pending, assistant: '正在输入…' }] : [])].map(
                   (pair, i) => (
                     <div key={i} className="od-stack g16">
                       <Message from="user">
@@ -215,7 +215,7 @@ export function Preview({
                 )}
               </ConversationContent>
             </Conversation>
-            <div className="chatnote">这里只试语气，不记入聊天、记忆或养成进度</div>
+            <div className="chatnote">这段试聊不写入正式聊天和记忆，也不改变养成进度</div>
             <PromptInput onSubmit={submit}>
               {error && (
                 <div role="alert" className="err break">
@@ -223,9 +223,9 @@ export function Preview({
                 </div>
               )}
               <PromptInputTextarea
-                aria-label="给角色的试聊内容"
+                aria-label="试聊消息"
                 rows={2}
-                placeholder="比如，今晚还用我去接你吗？"
+                placeholder="比如，今晚还去接你吗？"
                 value={text}
                 disabled={!!pending}
                 onChange={(e) => {
@@ -234,12 +234,12 @@ export function Preview({
                 }}
               />
               <div className="od-row">
-                <small>回车发送，Shift + 回车换行</small>
+                <small>Enter 发送，Shift + Enter 换行</small>
                 <small className="end">{count(text)}/500</small>
                 <button
                   type="submit"
-                  title={error ? '再试一次' : '发送'}
-                  aria-label="发出这句话"
+                  title={error ? '重试' : '发送'}
+                  aria-label="发送消息"
                   className="primary"
                   disabled={!!pending || busy}
                 >

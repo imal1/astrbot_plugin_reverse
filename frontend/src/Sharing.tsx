@@ -22,7 +22,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
     setBusy(false)
     select('')
     if (!f) return
-    if (f.size > 100000) return setError('这份档案超过 100,000 字节，请缩小后重试。')
+    if (f.size > 100000) return setError('文件太大了。请选择不超过 100,000 字节（100 KB）的 JSON 档案。')
     setBusy(true)
     try {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer())
@@ -34,14 +34,14 @@ export function ImportDialog({ state, write, close, saved }: Props) {
       }
     } catch (e) {
       if (seq.current === n)
-        setError(e instanceof TypeError ? '读不出文字。请用 UTF-8 编码保存 JSON 文件。' : failure(e))
+        setError(e instanceof TypeError ? '无法读取文件。请选择以 UTF-8 编码保存的 JSON 档案。' : failure(e))
     } finally {
       if (seq.current === n) setBusy(false)
     }
   }
   async function submit() {
     if (!file) return
-    if (!name.trim()) throw new Error('给这份档案起个名字。')
+    if (!name.trim()) throw new Error('先给这份档案起个名字。')
     if (count(name.trim()) > 24) throw new Error('档案名最多 24 字，请缩短一点。')
     const result = await write('persona.import', {
       text: file.text,
@@ -51,17 +51,17 @@ export function ImportDialog({ state, write, close, saved }: Props) {
     saved(result.selected_id!)
   }
   return (
-    <Modal title="从文件新建档案" close={close} label="导入为新档案" confirm={file ? submit : undefined}>
+    <Modal title="从文件导入档案" close={close} label="导入为新档案" confirm={file ? submit : undefined}>
       <label className="field">
-        选取 JSON 档案
+        选择 JSON 文件
         <input
           type="file"
-          aria-label="选取 JSON 档案"
+          aria-label="选择 JSON 文件"
           accept="application/json,.json"
           onChange={(e) => inspect(e.target.files?.[0])}
         />
       </label>
-      <small>JSON 文件不能超过 100 KB。导入角色设定和养成规则，不会带入聊天记录、权限或对话绑定。</small>
+      <small>仅支持 100 KB 以内的 JSON 文件。导入角色设定和养成规则，不带入聊天记录、权限和绑定。</small>
       {error && (
         <span role="alert" className="err">
           {error}
@@ -71,13 +71,13 @@ export function ImportDialog({ state, write, close, saved }: Props) {
       {file && (
         <>
           <label className="field">
-            导入后的档案名
+            新档案名
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
-            选择本机的原人格
+            选一份本机的原人格
             <select value={base} onChange={(e) => select(e.target.value)}>
-              <option value="">不参考原人格</option>
+              <option value="">只用另一面</option>
               {state.host_meta.base_personas.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -86,14 +86,14 @@ export function ImportDialog({ state, write, close, saved }: Props) {
             </select>
           </label>
           <b>
-            文件里的档位 · {stages[file.draft.stage ?? 'full'][0]} · {file.draft.examples.length} 组台词
+            导入档位 · {stages[file.draft.stage ?? 'full'][0]} · {file.draft.examples.length} 组对白
           </b>
           {file.draft.example_mode === 'disabled' && (
-            <p className="notice">已关闭台词样本。导入会保留原有问答，去「台词怎么选」可重新启用。</p>
+            <p className="notice">示例对白已停用。问答仍会导入，日后可在「台词用哪一套」中启用。</p>
           )}
           {file.growth.x != null && file.growth.h != null && (
             <p>
-              起始反差 {percent(file.growth.x)} · 起始习惯值 {percent(file.growth.h)}
+              起始反差值 {percent(file.growth.x)} · 起始习惯值 {percent(file.growth.h)}
             </p>
           )}
           {file.warnings?.map((warning, i) => (
@@ -103,7 +103,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
           ))}
           <div className="raw">
             {file.draft.body}
-            <p>始终不变的事　{file.draft.fixed_settings || '留空'}</p>
+            <p>不变的底色　{file.draft.fixed_settings || '留空'}</p>
             {file.draft.examples.map((a, i) => (
               <p key={i}>
                 对方　{a.user}
@@ -111,7 +111,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
                 角色　{a.assistant}
               </p>
             ))}
-            <p>什么算动了心　{file.growth.guide || '留空'}</p>
+            <p>怎样才算动了心　{file.growth.guide || '留空'}</p>
             <p>
               反差范围 {percent(file.growth.min_degree)} 到 {percent(file.growth.max_degree)}
             </p>
@@ -180,9 +180,9 @@ export function More({
       </button>
       {panel === 'menu' && (
         <Modal title="档案操作" close={close}>
-          <b>{p.name} · 上次保存的内容</b>
+          <b>{p.name} · 上次保存的版本</b>
           {changed && (
-            <div className="notice">复制或删除前请先处理草稿。导出的文件只含上次保存的内容。</div>
+            <div className="notice">请先保存或放弃草稿，再复制或删除档案。导出只带走上次保存的内容。</div>
           )}
           <button className="btn" disabled={changed} onClick={() => open('copy')}>
             复制档案
@@ -201,14 +201,14 @@ export function More({
         </Modal>
       )}
       {panel === 'busy' && (
-        <Modal title="取回上次保存的内容" close={close}>
+        <Modal title="读取已保存的版本" close={close}>
           正在读取档案…
         </Modal>
       )}
       {panel === 'copy' && (
         <Modal
           title="复制档案"
-          label="建立副本"
+          label="保存为副本"
           close={close}
           confirm={async () => {
             const s = await write('persona.duplicate', { persona_id, name })
@@ -216,24 +216,24 @@ export function More({
           }}
         >
           <label className="field">
-            新档案的名字
+            副本名称
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          副本从原档位起步，范围限制仍然有效。不会复制绑定、名单、精确进度或日记。
+          副本从原档位起步，保留上下限。绑定、名单、精确进度和手记都留在原档案里。
         </Modal>
       )}
       {panel === 'export' && (
         <Modal title="导出档案" close={close}>
-          <p>分享前检查正文、台词和养成条件里有没有私人信息。下载受限时，点文本框全选后复制。</p>
+          <p>分享前，请检查正文、对白和养成条件里有没有私人信息。若无法下载，点文本框全选后复制即可。</p>
           <textarea
-            aria-label="档案的 JSON 内容"
+            aria-label="档案内容（JSON）"
             value={text}
             rows={10}
             readOnly
             onFocus={(e) => e.target.select()}
           />
           <button className="primary" onClick={download}>
-            下载档案文件
+            下载 JSON 档案
           </button>
         </Modal>
       )}
@@ -242,13 +242,13 @@ export function More({
           title={'永久删除「' + p.name + '」？'}
           close={close}
           danger
-          label="永久删除档案"
+          label="永久删除这份档案"
           confirm={async () => {
             await write('persona.delete', { persona_id, impact_id: impact.impact_id })
             removed()
           }}
         >
-          <p>档案一旦删除就无法恢复。相关绑定、进度、{impact.records} 条日记和缓存也会一并删除。</p>
+          <p>删除后无法恢复。相关绑定、养成进度、{impact.records} 条手记和合成缓存也会一并删除。</p>
           <Metrics value={impact.progress ?? p.growth} />
           <ImpactList personas={state.personas} impact={impact} />
         </Modal>

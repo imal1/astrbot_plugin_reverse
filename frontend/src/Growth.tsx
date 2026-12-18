@@ -48,14 +48,14 @@ function Users({
     const user_id = user.trim()
     const p = platforms[idx]
     if (!p || !user_id || count(user_id) > 64)
-      return setError('先选机器人，再填对方的账号 ID，长度为 1 到 64 个字符。')
+      return setError('请选择机器人，再填写对方的账号 ID（1 至 64 个字符）。')
     const i = items.findIndex(
       (m) =>
         m.user_id === user_id &&
         m.platform === p.platform &&
         m.platform_instance_id === p.platform_instance_id,
     )
-    if (i !== -1) return setError('这个账号已在第 ' + (i + 1) + ' 行，不用再加一次。')
+    if (i !== -1) return setError('这个账号已列在第 ' + (i + 1) + ' 行，无须重复添加。')
     change([...items, { ...p, user_id, ...(weights ? { weight: null } : {}) }])
     setError('')
     setUser('')
@@ -65,9 +65,9 @@ function Users({
     <div className="od-stack g8">
       <div className="adminLine endline">
         <label className="field">
-          接收消息的机器人
+          收消息的机器人
           <select value={idx} onChange={(e) => select(+e.target.value)}>
-            {!platforms.length && <option>没有接入机器人</option>}
+            {!platforms.length && <option>暂无可用机器人</option>}
             {platforms.map((p, i) => (
               <option key={i} value={i}>
                 {p.platform} / {p.platform_instance_id}
@@ -81,7 +81,7 @@ function Users({
         </label>
         <button type="button" className="btn" onClick={add}>
           <Plus />
-          {weights ? '单独设影响力' : '加入名单'}
+          {weights ? '单设一人的分量' : '加入名单'}
         </button>
       </div>
       {error && (
@@ -97,11 +97,11 @@ function Users({
             </span>
             {weights && (
               <input
-                aria-label={m.user_id + ' 的影响力'}
+                aria-label={m.user_id + ' 的分量'}
                 type="number"
                 min="0"
                 step="any"
-                placeholder="同默认值"
+                placeholder="沿用默认值"
                 value={m.weight ?? ''}
                 onChange={(e) =>
                   change(
@@ -130,16 +130,16 @@ function Users({
 }
 
 const titles = {
-  evolution: '怎样养成',
-  access: 'NTR 影响名单',
-  manual: '手动选档',
+  evolution: '养成规则',
+  access: 'NTR 名单',
+  manual: '手动换档',
 } as const
 
 type Part = keyof typeof titles
 const sections = Object.keys(titles) as Part[]
 type Pending = Partial<Record<Part, Partial<Growth>>>
 
-const trendText = { up: '渐强', flat: '持平', down: '回落' } as const
+const trendText = { up: '渐浓', flat: '持平', down: '渐淡' } as const
 
 export function GrowthPage({
   state,
@@ -206,8 +206,8 @@ export function GrowthPage({
         (w) => w !== null && (!Number.isFinite(w) || w < 0),
       )
     )
-      return setError('影响力请填 0 或更大的数字。')
-    if (part === 'evolution' && count(d.guide) > 2000) return setError('「什么算动了心」最多写 2,000 字。')
+      return setError('分量不能为负。填 0，这个人的互动就不计入养成。')
+    if (part === 'evolution' && count(d.guide) > 2000) return setError('「怎样才算动了心」最多 2,000 字。')
     const payload = {
       persona_id: p.id,
       progress_revision: current.growth.progress_revision,
@@ -250,22 +250,22 @@ export function GrowthPage({
   if (!p.base_persona_id || !state.host_meta.base_personas.some((b) => b.id === p.base_persona_id))
     return (
       <section className="card pad od-stack g16">
-        <h2>先写好平日的样子</h2>
-        <p>自动养成需要一份可用的 AstrBot 原人格。选好后再回来，之前的进度还在。</p>
+        <h2>先有平日，才看得出反差</h2>
+        <p>自动养成需要一份 AstrBot 原人格。选好再来，之前的进度还在。</p>
         <button type="button" className="primary" onClick={() => open(p.id)}>
-          回档案选原人格
+          去选原人格
         </button>
       </section>
     )
 
   return (
     <>
-      <section className="card growthSummary" aria-label="这份档案的养成进度">
+      <section className="card growthSummary" aria-label="当前养成进度">
         <div className="growthSummaryBar">
           <div className="growthSummaryMain">
             <div className="od-row wrap">
               <b>{stages[stageOf(g.x)][0]}</b>
-              <span className="tag">{g.enabled ? growthStatus(p, state.settings.enabled) : '自动养成未开启'}</span>
+              <span className="tag">{g.enabled ? growthStatus(p, state.settings.enabled) : '自动养成已关'}</span>
               {g.completion_active && <span className="tag amber">调教完成</span>}
             </div>
             <div className="growthKpis">
@@ -276,16 +276,16 @@ export function GrowthPage({
                 习惯值 <b>{percent(g.h)}</b>
               </span>
               <span>
-                习惯有多牢 <b>{percent(g.c)}</b>
+                习惯有多深 <b>{percent(g.c)}</b>
               </span>
               <span>
-                近期走势 <b>{trendText[g.trend]}</b>
+                近期趋势 <b>{trendText[g.trend]}</b>
               </span>
             </div>
           </div>
           {viewRecords && (
             <button type="button" className="btn compactBtn" onClick={viewRecords}>
-              翻看日记
+              翻看手记
               <ArrowUpRight />
             </button>
           )}
@@ -297,7 +297,7 @@ export function GrowthPage({
         )}
       </section>
 
-      <div className="segTabs" role="tablist" aria-label="养成选项">
+      <div className="segTabs" role="tablist" aria-label="养成设置">
         {sections.map((part) => {
           const isDirty = part === 'manual' ? Boolean(stage) : Boolean(parts[part])
           return (
@@ -310,7 +310,7 @@ export function GrowthPage({
               onClick={() => setActiveTab(part)}
             >
               {titles[part]}
-              {isDirty && <i className="dot amber" aria-label="这页有草稿" />}
+              {isDirty && <i className="dot amber" aria-label="本页尚未保存" />}
             </button>
           )
         })}
@@ -320,16 +320,16 @@ export function GrowthPage({
         {activeTab === 'evolution' && (
           <section className="card" role="tabpanel" aria-label={titles.evolution}>
             <div className="bar">
-              <h2>聊天会留下什么变化？</h2>
-              {parts.evolution && <span className="tag amber">草稿</span>}
+              <h2>聊过之后，什么会留下？</h2>
+              {parts.evolution && <span className="tag amber">未保存</span>}
             </div>
             <div className="pad od-stack g16">
-              <Toggle on={d.enabled} set={(enabled) => evolution({ enabled })} hint="每次聊天都可能留下影响。关掉就停在这里，再开启也不会补算中间这段时间。">
-                让聊天改变角色
+              <Toggle on={d.enabled} set={(enabled) => evolution({ enabled })} hint="有些话当时听过，过后才见分晓。关闭后进度停在此刻，重开时不补算。">
+                随聊天慢慢改变
               </Toggle>
               <div className="adminLine growthFields">
                 <label className="field">
-                  改变有多难
+                  有多容易动摇
                   <select
                     value={d.difficulty}
                     onChange={(e) =>
@@ -350,21 +350,21 @@ export function GrowthPage({
                   </select>
                 </label>
                 <label className="field">
-                  反差往哪走
+                  反差的方向
                   <select
                     value={d.direction}
                     onChange={(e) =>
                       evolution({ direction: e.target.value as Growth['direction'] })
                     }
                   >
-                    <option value="both">可进可退</option>
-                    <option value="increase_only">只许加深</option>
-                    <option value="decrease_only">只许回落</option>
+                    <option value="both">有进有退</option>
+                    <option value="increase_only">只增不减</option>
+                    <option value="decrease_only">只减不增</option>
                   </select>
                 </label>
                 {(['min_degree', 'max_degree'] as const).map((k, i) => (
                   <label key={k} className="field">
-                    {i ? '最高反差' : '最低反差'} %
+                    {i ? '反差上限' : '反差下限'} %
                     <input
                       type="number"
                       min={1}
@@ -377,28 +377,28 @@ export function GrowthPage({
               </div>
 
               <div className="field">
-                <label htmlFor="growth-guide">什么算动了心 <small>只给评估模型看</small><span className="counter">{count(d.guide)}/2000</span></label>
-                <textarea id="growth-guide" aria-label="什么算动了心" value={d.guide} onChange={e => evolution({guide:e.target.value})} placeholder="她跟着起哄，不算。她先让男友回家等，把“今晚别来接我”说出口，才算主动。她说“收工”时停下，不扣进度。" />
+                <label htmlFor="growth-guide">怎样才算动了心 <small>仅供模型评估</small><span className="counter">{count(d.guide)}/2000</span></label>
+                <textarea id="growth-guide" aria-label="怎样才算动了心" value={d.guide} onChange={e => evolution({guide:e.target.value})} placeholder="席间有人起哄，她跟着笑，不算。散席后她追到门口，问他那句玩笑还作不作数，才算。谁说“收工”都停，不扣进度。" />
               </div>
               <div className="growthDivider" />
-              <Toggle on={d.protection_enabled} set={protection_enabled => evolution({ protection_enabled })} hint="习惯值达到目标后，反差和习惯值都只升不降。你仍能手动换档。">调教完成后不再回落</Toggle>
+              <Toggle on={d.protection_enabled} set={protection_enabled => evolution({ protection_enabled })} hint="习惯值一达标，反差值和习惯值就各自只升不降。仍可手动换档。">达标后只升不降</Toggle>
               {(d.protection_enabled || d.completion_threshold !== null) && <div className="adminLine">
-                <label className="field">完成调教所需的习惯值 %
-                  <input type="number" step="any" placeholder={`留空沿用上限 ${percent(d.max_degree)}`} min={1} max={d.max_degree}
+                <label className="field">达标所需的习惯值 %
+                  <input type="number" step="any" placeholder={`留空即采用反差上限 ${percent(d.max_degree)}`} min={1} max={d.max_degree}
                     value={d.completion_threshold ?? ''} onChange={e => evolution({completion_threshold:e.target.value === '' ? null : +e.target.value})} />
                 </label>
-                <small className="grow">{!d.protection_enabled ? '保护已关闭，原来的目标会保留。' : g.completion_active ? `调教完成。反差至少保留 ${percent(g.protected_x_floor)}，习惯值至少保留 ${percent(g.protected_h_floor)}。` : g.h >= target ? '习惯值已达标。保存后，反差和习惯值只升不降。' : `距离调教完成还差 ${points(target - g.h)} 个百分点。`}</small>
+                <small className="grow">{!d.protection_enabled ? '达标保护已关闭，目标值仍保留。' : g.completion_active ? `调教完成。反差值不低于 ${percent(g.protected_x_floor)}，习惯值不低于 ${percent(g.protected_h_floor)}。` : g.h >= target ? '习惯值已经达标。保存后，反差值和习惯值将只升不降。' : `习惯值距目标还差 ${points(target - g.h)} 个百分点。`}</small>
               </div>}
 
               <div className="configFoot">
-                <small>同一份档案下的私聊和群聊都会跟着变</small>
+                <small>所有共用这份档案的对话都会受影响</small>
                 <button
                   type="button"
                   className="primary"
                   disabled={!parts.evolution}
                   onClick={() => review('evolution')}
                 >
-                  保存养成方式
+                  保存养成规则
                 </button>
               </div>
             </div>
@@ -408,8 +408,8 @@ export function GrowthPage({
         <div hidden={activeTab !== 'access'}>
           <section className="card" role="tabpanel" aria-label={titles.access}>
             <div className="bar">
-              <h2>哪些人能影响进度？</h2>
-              {parts.access && <span className="tag amber">草稿</span>}
+              <h2>谁能让角色慢慢改变？</h2>
+              {parts.access && <span className="tag amber">未保存</span>}
             </div>
             <div className="pad od-stack g16">
               <label className="field">
@@ -421,14 +421,14 @@ export function GrowthPage({
                     access({ access_mode: e.target.value as Growth['access_mode'] })
                   }
                 >
-                  <option value="all">每个人都算</option>
-                  <option value="whitelist">只听名单里的人</option>
-                  <option value="blacklist">忽略名单里的人</option>
+                  <option value="all">人人都算</option>
+                  <option value="whitelist">只算名单内的人</option>
+                  <option value="blacklist">只算名单外的人</option>
                 </select>
               </label>
-              <small>名单只决定谁能影响进度。共用这份档案的对话都能看到变化，记忆权限保持不变。</small>
+              <small>名单只管谁的互动算数。共用一份档案，都能看见变化。各段聊天仍按原权限读取记忆。</small>
               {d.access_mode === 'whitelist' && !d.access_members.length && (
-                <p className="notice alert">名单是空的。现在保存，谁的话都不算，进度只会随时间变化。</p>
+                <p className="notice alert">名单还是空的。这样保存，谁的话都不算，只有时间会影响进度。</p>
               )}
               {d.access_mode !== 'all' && (
                 <Users
@@ -438,11 +438,11 @@ export function GrowthPage({
                 />
               )}
               <details>
-                <summary>谁的分量更重</summary>
+                <summary>谁的话更有分量</summary>
                 <div className="od-stack g16">
-                  <small>个人影响力留空就跟随默认值。填 0 表示这个人的互动不计入养成。</small>
+                  <small>留空就沿用默认分量。填 0，仍能聊天，这个人的互动不计入养成。</small>
                   <label className="field">
-                    默认影响力
+                    默认分量
                     <input
                       type="number"
                       min="0"
@@ -466,19 +466,19 @@ export function GrowthPage({
                     className="btn"
                     onClick={() => access({ default_weight: 1, member_weights: [] })}
                   >
-                    清掉个人设置，默认值恢复为 1
+                    清除个人分量，默认值恢复为 1
                   </button>
                 </div>
               </details>
               <div className="configFoot">
-                <small>同一份档案下的私聊和群聊都会跟着变</small>
+                <small>所有共用这份档案的对话都会受影响</small>
                 <button
                   type="button"
                   className="primary"
                   disabled={!parts.access}
                   onClick={() => review('access')}
                 >
-                  保存影响名单
+                  保存名单与分量
                 </button>
               </div>
             </div>
@@ -488,8 +488,8 @@ export function GrowthPage({
         {activeTab === 'manual' && (
           <section className="card" role="tabpanel" aria-label={titles.manual}>
             <div className="bar">
-              <h2>听听每一档的语气</h2>
-              {stage && <span className="tag amber">草稿</span>}
+              <h2>同一个人，六种口风</h2>
+              {stage && <span className="tag amber">未保存</span>}
             </div>
             <div className="pad od-stack g16">
               <div className="levels">
@@ -508,16 +508,16 @@ export function GrowthPage({
                   >
                     {stages[k][0]}
                     <small>{stages[k][1]}%</small>
-                    {stageOf(g.x) === k && <span className="currentStage">现在</span>}
+                    {stageOf(g.x) === k && <span className="currentStage">当前</span>}
                   </button>
                 ))}
               </div>
               <div className="stageLine" aria-live="polite">
-                <small>《星期五，她没有回家》里的知秋</small>
+                <small>《星期五，她没有回家》 · 知秋</small>
                 <p>“{stages[stage ?? stageOf(g.x)][3]}”</p>
               </div>
               <small>
-                {stage ? `确认后，反差和习惯值都会调到 ${stages[stage][1]}%。近期走势回到持平，习惯的牢固程度不变。` : `当前反差 ${percent(g.x)}。只能选 ${percent(g.min_degree)} 到 ${percent(g.max_degree)} 之间的档位。选档先看台词，确认后才生效。`}
+                {stage ? `确认后，反差值和习惯值将一同变为 ${stages[stage][1]}%。近期趋势归零，习惯的牢固程度不变。` : `当前反差值 ${percent(g.x)}。可选范围为 ${percent(g.min_degree)} 到 ${percent(g.max_degree)} 。点一档看台词，确认后才换档。`}
               </small>
               <div className="configFoot">
                 <button
@@ -533,14 +533,14 @@ export function GrowthPage({
                   patch(next)
                   select(undefined)
                   dirty(Object.keys(next).length > 0)
-                }}>取消选档</button>}
+                }}>撤销选档</button>}
                 <button
                   type="button"
                   className="primary"
                   disabled={!stage || stages[stage][1] < g.min_degree || stages[stage][1] > g.max_degree}
                   onClick={() => review('manual', 'growth.set_stage')}
                 >
-                  用这一档
+                  换到这一档
                 </button>
               </div>
             </div>
@@ -549,20 +549,20 @@ export function GrowthPage({
       </fieldset>
 
       {(error || loading) && (
-        <Modal title="核对变化" close={() => setError('')}>
+        <Modal title="核对进度变化" close={() => setError('')}>
           {error ? (
             <span role="alert" className="err">
               {error}
             </span>
           ) : (
-            '正在算出新进度…'
+            '正在计算新的进度…'
           )}
         </Modal>
       )}
       {conflict && (
         <Modal
-          title={conflict.boundsError ? '当前进度超出新范围' : '有更新，先对照一下'}
-          label={conflict.boundsError ? '取回进度，重设范围' : '取回更新并重新预览'}
+          title={conflict.boundsError ? '当前进度不在新范围内' : '档案有了新版本'}
+          label={conflict.boundsError ? '同步进度，重设范围' : '同步并重新预览'}
           close={() => setConflict(undefined)}
           confirm={async () => {
             const current = await sync(p.id)
@@ -573,15 +573,15 @@ export function GrowthPage({
           }}
         >
           <p role="alert">
-            {conflict.boundsError || '先取回最新进度，再看这次会影响哪些对话。'}你的草稿还在。
+            {conflict.boundsError || '请先同步进度，再核对受影响的对话。'}未保存的内容还在。
           </p>
         </Modal>
       )}
       {pending && (
         <Modal
-          title={pending.action === 'growth.reset' ? '回到建档时的进度？' : titles[pending.part]}
+          title={pending.action === 'growth.reset' ? '恢复建档时的进度？' : titles[pending.part]}
           danger={pending.action === 'growth.reset'}
-          label={pending.action === 'growth.reset' ? '重置到起点' : '保存这次修改'}
+          label={pending.action === 'growth.reset' ? '恢复建档进度' : '确认保存'}
           close={() => setPending(undefined)}
           confirm={submit}
         >
@@ -589,12 +589,12 @@ export function GrowthPage({
             {p.name} · {titles[pending.part]}
           </b>
           {changedParts.includes(pending.part) && (
-            <p className="notice alert">别人也改过这份档案。保存会覆盖你这次改动的字段，请再检查一遍。</p>
+            <p className="notice alert">有人改过这份档案。保存时，你改过的字段会以本页为准。请再核对一次。</p>
           )}
           {pending.impact.progress && <Metrics value={pending.impact.progress} />}
-          {pending.action === 'growth.reset' && <p>将恢复建档时的进度。超出当前范围的数值会调回上下限，绑定和日记会留下。</p>}
-          {pending.impact.completion_active != null && pending.impact.completion_active !== g.completion_active && <p>{pending.impact.completion_active ? '这次会达到调教目标，之后进度只升不降。' : '这次会解除调教完成状态。'}</p>}
-          {Object.keys(parts).some(k => k !== pending.part) && <small>只保存这一页，其他页的草稿会保留。</small>}
+          {pending.action === 'growth.reset' && <p>恢复到建档时的进度。超出当前范围的数值会调至上限或下限。绑定和手记保留。</p>}
+          {pending.impact.completion_active != null && pending.impact.completion_active !== g.completion_active && <p>{pending.impact.completion_active ? '保存后达成养成目标，反差值和习惯值只升不降。' : '保存后将解除达标保护。'}</p>}
+          {Object.keys(parts).some(k => k !== pending.part) && <small>只保存这一页。其他页签上的草稿会保留。</small>}
           <ImpactList personas={state.personas} impact={pending.impact} />
         </Modal>
       )}

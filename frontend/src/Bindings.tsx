@@ -186,18 +186,18 @@ export function Bindings({
   async function inspect() {
     const ids = parseTargets(targets)
     if (panel !== 'delete' && scope !== 'all' && !platform) {
-      setError('请先在 AstrBot 接入机器人，再重新载入。')
+      setError('请先在 AstrBot 接入机器人，再回来刷新。')
       return
     }
     if (panel !== 'delete' && scope === 'target' && !instance) {
-      setError('选一个收消息的机器人。')
+      setError('请选择接收消息的机器人。')
       return
     }
     if (!deleting && scope === 'target') {
-      if (!ids.length) return setError(`还没填${kind === 'private' ? '用户' : '群'} ID。`)
-      if (ids.some(s => count(s) > 64)) return setError('ID 太长了，每个最多 64 个字符。')
+      if (!ids.length) return setError(`请填写${kind === 'private' ? '用户' : '群'} ID。`)
+      if (ids.some(s => count(s) > 64)) return setError('每个 ID 最多 64 个字符，请检查是否多粘了内容。')
       const duplicate = ids.find(target => existingTargetPersona.has(target))
-      if (!query && duplicate) return setError(`${duplicate} 已经在用「${existingTargetPersona.get(duplicate)}」。请删掉这个 ID，或回列表修改原绑定。`)
+      if (!query && duplicate) return setError(`${duplicate} 已绑定「${existingTargetPersona.get(duplicate)}」。请移除这个 ID，或返回列表修改原绑定。`)
     }
     const scene = { platform, platform_instance_id: instance, chat_type: kind }
     setBusy(true)
@@ -265,21 +265,21 @@ export function Bindings({
   )
 
   const modalTitle = query
-    ? '查当前角色'
+    ? '查看当前角色'
     : deleting
-      ? '解除这条绑定'
+      ? '解除这条绑定？'
       : id
         ? `修改${kindName[kind]}绑定`
         : scope === 'all'
-          ? `为所有平台设置${kindName[kind]}默认角色`
+          ? `设置所有平台的${kindName[kind]}默认角色`
           : scope === 'platform'
-            ? `为指定平台设置${kindName[kind]}默认角色`
+            ? `设置本平台的${kindName[kind]}默认角色`
             : `给${kindName[kind]}选角色`
 
   function renderSection(chatType: ChatKind) {
-    const title = chatType === 'private' ? '私聊对象' : '群聊对象'
+    const title = chatType === 'private' ? '私聊绑定' : '群聊绑定'
     const unit = chatType === 'private' ? '私聊' : '群聊'
-    const targetNoun = chatType === 'private' ? '私聊对象' : '群聊'
+    const targetNoun = chatType === 'private' ? '私聊绑定' : '群聊'
     const allRule = bindings.find((b) => b.chat_type === chatType && b.scope === 'all')
     const platformRules = bindings.filter((b) => b.chat_type === chatType && b.scope === 'platform')
     const allTargets = bindings.filter((b) => b.chat_type === chatType && b.scope === 'target')
@@ -309,14 +309,14 @@ export function Bindings({
         </div>
 
         <details className="bindingFallback">
-          <summary>默认角色 <small>{allRule || platformRules.length ? `${platformRules.length + Number(!!allRule)} 条默认绑定` : '跟随 AstrBot'}</small></summary>
+          <summary>默认角色 <small>{allRule || platformRules.length ? `${platformRules.length + Number(!!allRule)} 条默认规则` : '沿用 AstrBot'}</small></summary>
           <div className="fallbackRow">
             <div className="fallbackInfo">
-              <b>所有平台通用</b>
+              <b>跨平台通用</b>
               <span className="fine">
                 {allRule
                   ? `${names[allRule.persona_id] || allRule.persona_id}${allRule.label ? ` · ${allRule.label}` : ''}`
-                  : '跟随 AstrBot 的人格'}
+                  : '沿用 AstrBot 原人格'}
               </span>
             </div>
             <div className="od-cluster">
@@ -336,7 +336,7 @@ export function Bindings({
                   disabled={!personas.length}
                   onClick={() => openCreate(chatType, 'all')}
                 >
-                  设置默认角色
+                  选默认角色
                 </button>
               )}
             </div>
@@ -344,7 +344,7 @@ export function Bindings({
 
           <div className="fallbackRow">
             <div className="fallbackInfo">
-              <b>单个平台</b>
+              <b>平台例外</b>
               {platformRules.length ? (
                 <div className="platformRuleList">
                   {platformRules.map((rule) => (
@@ -362,7 +362,7 @@ export function Bindings({
                   ))}
                 </div>
               ) : (
-                <span className="fine">想让某个平台例外，可以在这里指定角色</span>
+                <span className="fine">想让某个平台用别的角色？在这里单独选。</span>
               )}
             </div>
             <button
@@ -371,7 +371,7 @@ export function Bindings({
               disabled={!personas.length || uniquePlatforms.every(p => platformRules.some(rule => rule.platform === p))}
               onClick={() => openCreate(chatType, 'platform')}
             >
-              指定平台角色
+              设置平台例外
             </button>
           </div>
         </details>
@@ -379,7 +379,7 @@ export function Bindings({
         {uniquePlatforms.length > 1 && allTargets.length > 0 && (
           <div className="pad bindingToolbar">
             <Select
-              label="只看这个平台"
+              label="筛选平台"
               value={filterPlatform}
               change={(value) => setSectionFilter({ ...sectionFilter, [chatType]: value })}
               options={pl}
@@ -391,7 +391,7 @@ export function Bindings({
                 className="quiet"
                 onClick={() => setSectionFilter({ ...sectionFilter, [chatType]: '' })}
               >
-                显示所有平台
+                查看所有平台
               </button>
             )}
           </div>
@@ -399,7 +399,7 @@ export function Bindings({
 
         <div className="rows rulesGrid">
           {!!targetRows.length && <div className="dataGrid tableHead">
-            {['平台与机器人', targetNoun, '使用的角色', '解除后改用', '管理'].map((t) => (
+            {['平台与机器人', targetNoun, '当前角色', '解除后用谁', '管理'].map((t) => (
               <span key={t}>{t}</span>
             ))}
           </div>}
@@ -411,8 +411,8 @@ export function Bindings({
               <Cell label={targetNoun}>
                 {r.label ? `${r.label} (${r.target_id})` : r.target_id}
               </Cell>
-              <Cell label="使用的角色">{names[r.persona_id]}</Cell>
-              <Cell label="解除后改用"><small>{enabled ? r.unbind_fallback : 'AstrBot 原人格（反差已暂停）'}</small></Cell>
+              <Cell label="当前角色">{names[r.persona_id]}</Cell>
+              <Cell label="解除后用谁"><small>{enabled ? r.unbind_fallback : 'AstrBot 原人格（已暂停反差）'}</small></Cell>
               <div className="od-cluster">
                 <button type="button" className="link" onClick={() => openEdit(r)}>
                   修改
@@ -426,10 +426,10 @@ export function Bindings({
           {!targetRows.length && (
             <div className="empty">
               {!personas.length
-                ? '请先到「角色档案」新建一份档案。'
+                ? '请先在「角色档案」里新建档案。'
                 : allTargets.length
-                  ? '这个平台还没有单独绑定的对话。'
-                  : `暂无单独指定角色的${unit}。`}
+                  ? '这个平台暂时没有符合条件的对话。'
+                  : `还没有单独绑定的${unit}。`}
             </div>
           )}
         </div>
@@ -443,21 +443,21 @@ export function Bindings({
         <div className="grow">
           <h1>对话绑定</h1>
           <p className="sub">
-            {selected && names[selected] ? `已为你选中「${names[selected]}」。` : '私聊可以一人一面，群里大家见到的是同一个角色。'}单独绑定优先，其次用平台默认角色，最后用通用角色。
+            {selected && names[selected] ? `已为你选好「${names[selected]}」。` : '私聊可以因人而异。进了群，大家见到的是同一个角色。'}先看单独绑定，再看平台例外，最后用通用角色。
           </p>
         </div>
         <div className="actions od-row">
           <button type="button" className="btn" onClick={openQuery}>
             <Search />
-            查当前角色
+            查看当前角色
           </button>
         </div>
       </div>
 
       {!personas.length && createPersona ? (
         <section className="card empty">
-          <h3>先决定让谁看到另一面</h3>
-          <p>写好角色档案后，就可以挑一个人私聊，或者让整个群见到这一面。</p>
+          <h3>谁能见到这一面？</h3>
+          <p>先写一份角色档案，再决定让一个人知道，还是让整个群都看见。</p>
           <button className="primary" onClick={createPersona}>新建角色档案</button>
         </section>
       ) : <>{renderSection('private')}{renderSection('group')}</>}
@@ -472,12 +472,12 @@ export function Bindings({
           {deleting ? (
             <p>
               解除 {names[persona]} · {scopeName[scope]} {kindName[kind]} {platform} {instance}{' '}
-              {targets}。只移除绑定，档案和养成进度都会保留。
+              {targets}。只解除这条绑定，档案和养成进度都会保留。
             </p>
           ) : (
             <fieldset className="od-stack g16" disabled={busy} onChange={() => {setAnswer(undefined); setError('')}}>
               {!query ? (
-                <Select label="选用档案" value={persona} change={setPersona} options={names} />
+                <Select label="使用哪份档案" value={persona} change={setPersona} options={names} />
               ) : (
                 <Select
                   label="对话类型"
@@ -494,7 +494,7 @@ export function Bindings({
               {scope !== 'all' && platforms.length > 0 && (
                 scope === 'target' && singleInstance ? (
                   <div className="infoBox">
-                    <small>接收消息的机器人</small> <b>{platform} / {instance}</b>
+                    <small>收消息的机器人</small> <b>{platform} / {instance}</b>
                   </div>
                 ) : scope === 'platform' && singlePlatform ? (
                   <div className="infoBox">
@@ -509,7 +509,7 @@ export function Bindings({
                       </div>
                     ) : (
                       <Select
-                        label="选消息平台"
+                        label="选择消息平台"
                         value={platform}
                         change={(p) => {
                           setPlatform(p)
@@ -523,12 +523,12 @@ export function Bindings({
                     {scope === 'target' &&
                       (currentInstances.length <= 1 ? (
                         <div className="field">
-                          <span>接收消息的机器人</span>
+                          <span>收消息的机器人</span>
                           <div className="infoBox">{instance || '—'}</div>
                         </div>
                       ) : (
                         <Select
-                          label="选机器人"
+                          label="选择机器人"
                           value={instance}
                           change={(value) => {
                             setInstance(value)
@@ -546,8 +546,8 @@ export function Bindings({
                 <>
                   {(!id || query) && matchingScenes.length > 0 && (
                     <div className="od-stack g8">
-                      <span className="fieldLabel">从最近的{kindName[kind]}中选</span>
-                        <div className="sceneChips" role="group" aria-label="最近聊过的对象">
+                      <span className="fieldLabel">从最近的{kindName[kind]}里选</span>
+                        <div className="sceneChips" role="group" aria-label="最近的对话">
                           {matchingScenes.map((scene) => {
                             const active = selectedIds.has(scene.target_id)
                             const bound = existingTargetPersona.get(scene.target_id)
@@ -561,7 +561,7 @@ export function Bindings({
                                 onClick={() => toggleSceneTarget(scene.target_id)}
                               >
                                 <span>{scene.target_id}</span>
-                                {bound && <em>已选「{bound}」</em>}
+                                {bound && <em>已绑定「{bound}」</em>}
                               </button>
                             )
                           })}
@@ -573,43 +573,43 @@ export function Bindings({
                     {query || id ? (
                       <input value={targets} onChange={(e) => setTargets(e.target.value)} />
                     ) : (
-                      <textarea value={targets} placeholder="每行填一个 ID，重复的只算一次。" onChange={(e) => setTargets(e.target.value)} />
+                      <textarea value={targets} placeholder="每行一个 ID。重复填写只绑定一次。" onChange={(e) => setTargets(e.target.value)} />
                     )}
                   </label>
                   {!query && !id && !!selectedIds.size && <div className="miniRow">
-                    <small role="status">选中 {selectedIds.size} {kind === 'group' ? '个群' : '位'}</small>
-                    <button className="link" onClick={() => {setTargets('');setError('')}}>全部取消</button>
+                    <small role="status">已选 {selectedIds.size} {kind === 'group' ? '个群' : '位'}</small>
+                    <button className="link" onClick={() => {setTargets('');setError('')}}>清空选择</button>
                   </div>}
                 </>
               ) : (
                 <div className="notice">
-                  已有和新开的{kind === 'group' ? '群聊' : '私聊'}都会用这个角色，单独设置过的除外。
+                  现有和新开的{kind === 'group' ? '群聊' : '私聊'}都会用这个角色。单独绑定的对话不受影响。
                 </div>
               )}
 
               {!query && (
                 <label className="field">
-                  备注名（可留空）
+                  备注（选填）
                   <input value={label} onChange={(e) => setLabel(e.target.value)} />
                 </label>
               )}
               {!platforms.length && scope !== 'all' && (
-                <p className="err">请先在 AstrBot 接入机器人，再重新载入。</p>
+                <p className="err">请先在 AstrBot 接入机器人，再回来刷新。</p>
               )}
             </fieldset>
           )}
 
           {answer && (
             <div className="infoBox">
-              <b>这段对话使用 · {names[answer.persona_id || ''] || scopeName.native}</b>
+              <b>当前角色 · {names[answer.persona_id || ''] || scopeName.native}</b>
               {answer.layers.map((r, i) => (
                 <p key={r.scope}>
                   {i + 1}. {scopeName[r.scope]} ·{' '}
-                  {names[r.persona_id ?? ''] || (r.scope === 'native' ? 'AstrBot 的人格' : '没有指定')}{' '}
+                  {names[r.persona_id ?? ''] || (r.scope === 'native' ? 'AstrBot 原人格' : '未设置')}{' '}
                   {r.scope === (enabled ? first : 'native')
-                    ? '（正在用）'
+                    ? '（生效中）'
                     : r.binding_id || r.scope === 'native'
-                      ? '（未采用）'
+                      ? '（未生效）'
                       : ''}
                 </p>
               ))}
@@ -622,16 +622,16 @@ export function Bindings({
             </div>
           )}
           <button type="button" className="primary" disabled={busy} onClick={inspect}>
-            {busy ? '正在查找…' : query ? '查一下' : '查看变更'}
+            {busy ? '查询中…' : query ? '查询' : '预览变更'}
           </button>
         </Modal>
       )}
 
       {plan && (
         <Modal
-          title="核对受影响的对话"
+          title="哪些对话会换角色？"
           danger={deleting}
-          label={deleting ? '解除绑定' : '应用绑定'}
+          label={deleting ? '解除绑定' : '确认绑定'}
           close={() => setPlan(undefined)}
           confirm={async () => {
             await save(plan.change.action, { ...plan.change.payload, impact_id: plan.impact.impact_id })
@@ -640,13 +640,13 @@ export function Bindings({
           }}
         >
           <p>
-            {deleting ? '解除这条规则' : '改用 ' + names[persona]} · {kindName[kind]} ·{' '}
+            {deleting ? '解除规则' : '改用 ' + names[persona]} · {kindName[kind]} ·{' '}
             {scope === 'target'
               ? platform + ' / ' + instance
               : scope === 'platform'
-                ? platform + ' 的所有机器人'
-                : '所有消息平台'}
-            ，{enabled ? '下条消息起使用新规则' : '反差目前已暂停，重新开启后才会生效'}。
+                ? platform + ' 下的所有机器人'
+                : '全部平台'}
+            ，{enabled ? '从下一条消息起生效' : '反差已暂停，重新开启后生效'}。
           </p>
           <ImpactList impact={plan.impact} personas={personas} />
         </Modal>

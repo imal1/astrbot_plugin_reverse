@@ -19,7 +19,7 @@ test('指定评估模型失效时服务状态为待配置', async () => {
   vi.stubGlobal('AstrBotPluginView',{ready:async()=>{},apiPost:async()=>({ok:true,data:{...empty, settings:{...empty.settings,eval_model_mode:'decision',eval_model_id:'missing'},host_meta:{...empty.host_meta,chat_models:[{id:'m',name:'模型分工'}]}}})})
   vi.stubGlobal('scrollTo',vi.fn())
   render(<App />)
-  expect(await screen.findByText('需配置模型')).toBeTruthy()
+  expect(await screen.findByText('模型待配置')).toBeTruthy()
 })
 
 test('首次打开只展示创建入口，绑定页能直接返回新建，重复点当前页不会丢草稿', async () => {
@@ -27,16 +27,16 @@ test('首次打开只展示创建入口，绑定页能直接返回新建，重�
   vi.stubGlobal('scrollTo', vi.fn())
   render(<App />)
   await screen.findByText('新建角色档案')
-  expect(screen.queryByText('已指定')).toBeNull()
+  expect(screen.queryByText('已绑定')).toBeNull()
   fireEvent.click(screen.getByText('对话绑定'))
   expect(screen.queryByText('给私聊选角色')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '新建角色档案' }))
   expect(screen.getByLabelText(/档案名/)).toBeTruthy()
   fireEvent.click(screen.getByText('全局设置'))
-  fireEvent.click(screen.getByRole('switch', { name: '反差总开关' }))
+  fireEvent.click(screen.getByRole('switch', { name: '启用反差' }))
   fireEvent.click(document.querySelector('nav [aria-current="page"]')!)
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(screen.getByRole('switch', { name: '反差总开关' }).getAttribute('aria-checked')).toBe('false')
+  expect(screen.getByRole('switch', { name: '启用反差' }).getAttribute('aria-checked')).toBe('false')
 })
 
 test('导航保护草稿，冲突保留输入且提交原始版本，重复点击不重复保存', async () => {
@@ -50,11 +50,11 @@ test('导航保护草稿，冲突保留输入且提交原始版本，重复点�
   fireEvent.click(await screen.findByText('新建角色档案'))
   const name = screen.getByLabelText(/档案名/)
   fireEvent.change(name, { target: { value: '雨' } })
-  fireEvent.change(screen.getByLabelText(/私下的模样/), { target: { value: '测试' } })
+  fireEvent.change(screen.getByLabelText(/藏起的那一面/), { target: { value: '测试' } })
   fireEvent.click(screen.getByText('对话绑定'))
   fireEvent.click(screen.getByText('取消'))
   fireEvent.click(screen.getByText('保存档案'))
-  const confirm = screen.getByRole('button', { name: '保存这次修改' })
+  const confirm = screen.getByRole('button', { name: '确认保存' })
   fireEvent.click(confirm)
   fireEvent.click(confirm)
   expect((await screen.findByRole('alert')).textContent).toContain('草稿已保留')
@@ -82,7 +82,7 @@ test('刷新返回时新输入的草稿仍保留，切走仍须确认', async ()
   vi.stubGlobal('scrollTo', vi.fn())
   render(<App />)
   fireEvent.click(await screen.findByText('新建角色档案'))
-  fireEvent.click(screen.getByLabelText('重新载入'))
+  fireEvent.click(screen.getByLabelText('刷新'))
   await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2))
   fireEvent.change(screen.getByLabelText(/档案名/), { target: { value: '未提交' } })
   await act(async () => finish())
@@ -175,21 +175,21 @@ test('主导航保留五个入口，点击服务状态直达运行诊断', async
 
   await screen.findByRole('button', { name: '全局设置' })
   const navButtons = Array.from(document.querySelectorAll('#rail nav button')).map((b) => b.textContent)
-  expect(navButtons).toEqual(['角色档案', '对话绑定', '反差养成', '养成日记', '全局设置'])
+  expect(navButtons).toEqual(['角色档案', '对话绑定', '反差养成', '养成手记', '全局设置'])
 
   // 点击侧边栏服务状态直达运行诊断
   fireEvent.click(document.querySelector('#rail .service')!)
   const diagTab = screen.getByRole('tab', { name: /运行检查/ })
   expect(diagTab.getAttribute('aria-selected')).toBe('true')
   expect(screen.getByText('检测到兼容异常')).toBeTruthy()
-  expect(screen.getByRole('heading', { name: '已合成的设定' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '合成缓存' })).toBeTruthy()
 
   // 切回养成记录可见 4 项共同进度指标与曲线区
   fireEvent.click(screen.getByRole('tab', { name: '每次变化' }))
   expect(screen.getByText('65%')).toBeTruthy()
   expect(screen.getByText('习惯值')).toBeTruthy()
-  expect(screen.getByText('习惯有多牢')).toBeTruthy()
-  expect(screen.getByText('近期走势')).toBeTruthy()
+  expect(screen.getByText('习惯有多深')).toBeTruthy()
+  expect(screen.getByText('近期趋势')).toBeTruthy()
   expect(await screen.findByText('反差与习惯')).toBeTruthy()
 })
 
@@ -206,7 +206,7 @@ test('零人格时点击服务状态仍可直达运行诊断', async () => {
   fireEvent.click(document.querySelector('#rail .service')!)
   expect(screen.getByRole('tab', { name: /运行检查/ }).getAttribute('aria-selected')).toBe('true')
   expect(screen.getByText('尚未配置聊天模型')).toBeTruthy()
-  expect(screen.getByRole('heading', { name: '已合成的设定' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '合成缓存' })).toBeTruthy()
 })
 
 test('缺少聊天模型时侧栏与运行诊断统一显示待配置，配置后显示服务正常', async () => {
@@ -219,11 +219,11 @@ test('缺少聊天模型时侧栏与运行诊断统一显示待配置，配置�
 
   await screen.findByRole('button', { name: '全局设置' })
   const railStatus = document.querySelector('#rail .service')!
-  expect(railStatus.textContent).toContain('需配置模型')
+  expect(railStatus.textContent).toContain('模型待配置')
   expect(railStatus.querySelector('.dot.amber')).toBeTruthy()
   fireEvent.click(railStatus)
-  expect(screen.getAllByText('需配置模型').length).toBeGreaterThanOrEqual(2)
-  expect(screen.getByText('还没有聊天模型。请在 AstrBot 添加，再点顶部的「重新载入」。')).toBeTruthy()
+  expect(screen.getAllByText('模型待配置').length).toBeGreaterThanOrEqual(2)
+  expect(screen.getByText('还没有聊天模型。请先在 AstrBot 添加，再点顶栏的「刷新」。')).toBeTruthy()
   expect(screen.queryByText('运行正常')).toBeNull()
   unmount()
 

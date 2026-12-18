@@ -36,12 +36,12 @@ function differences(current: Draft, draft: Draft) {
   function fields(d: Draft) {
     return {
       档案名: d.name,
-      私下的模样: d.body,
-      始终不变的事: d.fixed_settings,
-      平日的模样: d.base_persona_id ?? '不参考原人格',
-      台词怎么选: modes[d.example_mode],
-      台词档位: stages[d.example_stage][0],
-      对话样本: d.examples.map((pair) => '对方　' + pair.user + '\n角色　' + pair.assistant).join('\n'),
+      藏起的那一面: d.body,
+      不变的底色: d.fixed_settings,
+      平日模样: d.base_persona_id ?? '只用另一面',
+      台词用哪一套: modes[d.example_mode],
+      台词的反差档位: stages[d.example_stage][0],
+      示例对白: d.examples.map((pair) => '对方　' + pair.user + '\n角色　' + pair.assistant).join('\n'),
     }
   }
   const latest = fields(current),
@@ -51,9 +51,9 @@ function differences(current: Draft, draft: Draft) {
       <div key={key} className="raw">
         <b>{key}</b>
         <br />
-        已保存的版本　{latest[key] || '留空'}
+        最新保存　{latest[key] || '留空'}
         <br />
-        你的草稿　{local[key] || '留空'}
+        手里的草稿　{local[key] || '留空'}
       </div>
     ),
   )
@@ -61,7 +61,7 @@ function differences(current: Draft, draft: Draft) {
 export function Editor({
   persona: p,
   state,
-  scope = '未指定',
+  scope = '未绑定',
   write,
   dirty,
   bind,
@@ -124,15 +124,15 @@ export function Editor({
     return false
   }
   function validate(trial = false) {
-    if (!trial && !draft.name.trim()) return invalid('name', '给这份档案起个名字。')
+    if (!trial && !draft.name.trim()) return invalid('name', '先给这份档案起个名字。')
     if (count(draft.name.trim()) > 24) return invalid('name', '档案名最多 24 字，请缩短一点。')
-    if (!draft.body.trim()) return invalid('body', '在「私下的模样」写几句角色私下会说的话。')
-    if (count(draft.body.trim()) > 2000) return invalid('body', '「私下的模样」最多写 2,000 字。')
-    if (count(draft.fixed_settings) > 2000) return invalid('fixed', '「始终不变的事」最多写 2,000 字。')
+    if (!draft.body.trim()) return invalid('body', '请写下「藏起的那一面」。可以从一句平时说不出口的话写起。')
+    if (count(draft.body.trim()) > 2000) return invalid('body', '「藏起的那一面」最多 2,000 字。')
+    if (count(draft.fixed_settings) > 2000) return invalid('fixed', '「不变的底色」最多 2,000 字。')
     for (const [i, pair] of draft.examples.entries())
       for (const k of ['user', 'assistant'] as const)
-        if (!pair[k].trim()) return invalid(k + i, '还差第 ' + (i + 1) + ' 组问答中的一句。')
-    if (pairCount(draft) > 2000) return invalid('user0', '所有问答合在一起不能超过 2,000 字。')
+        if (!pair[k].trim()) return invalid(k + i, '请补全第 ' + (i + 1) + ' 组对白，问答都要写。')
+    if (pairCount(draft) > 2000) return invalid('user0', '所有示例对白合计最多 2,000 字。')
     setError('')
     return true
   }
@@ -154,7 +154,7 @@ export function Editor({
   }
   async function submit() {
     if (!write) return
-    if (updated && !checked) throw new Error('请先勾选下方的核对选项，再保存草稿。')
+    if (updated && !checked) throw new Error('请先核对两版内容，勾选确认后再保存。')
     let result: Snapshot
     try {
       result = await write(
@@ -176,9 +176,9 @@ export function Editor({
         <div className="grow">
           <h1>{p?.name || '新建角色档案'}</h1>
           <div className="info">
-            {changed && <span className="pending">草稿待保存</span>}
-            {p && bind && <button className="link" onClick={bind}>{scope === '未指定' ? '选人或群绑定' : scope}</button>}
-            {p && growth && <button className="link" onClick={growth}>去养成</button>}
+            {changed && <span className="pending">尚未保存</span>}
+            {p && bind && <button className="link" onClick={bind}>{scope === '未绑定' ? '绑定私聊或群聊' : scope}</button>}
+            {p && growth && <button className="link" onClick={growth}>设置养成</button>}
           </div>
         </div>
         <div className="actions od-row">
@@ -194,12 +194,12 @@ export function Editor({
           )}
           <button className="btn previewButton" onClick={() => validate(true) && setPreview(true)}>
             <MessageSquare />
-            试聊看看
+            试聊
           </button>
           {!history && (
             <button className="primary" disabled={loading || (!!p && !changed)} onClick={() => review()}>
               <Save />
-              {loading ? '正在比对…' : '保存档案'}
+              {loading ? '正在核对…' : '保存档案'}
             </button>
           )}
         </div>
@@ -215,7 +215,7 @@ export function Editor({
       >
         <section className="card">
           <div className="bar">
-            <h2>私下的另一面</h2>
+            <h2>写下另一面</h2>
           </div>
           <div className="editorbody">
             <div className="field">
@@ -229,13 +229,13 @@ export function Editor({
                 aria-describedby={invalidField === 'name' ? 'editorError' : undefined}
                 value={draft.name}
                 aria-required="true"
-                placeholder="例如，许知秋 · 周五不回家"
+                placeholder="例如，许知秋 · 周五晚场"
                 onChange={(e) => change({ name: e.target.value })}
               />
             </div>
             <div className="field textbody">
               <label htmlFor="body">
-                私下的模样 <span className="req">*</span>
+                藏起的那一面 <span className="req">*</span>
                 <span className="counter">{count(draft.body)}/2000</span>
               </label>
               <textarea
@@ -243,21 +243,21 @@ export function Editor({
                 aria-invalid={invalidField === 'body'}
                 aria-describedby={invalidField === 'body' ? 'editorError' : undefined}
                 aria-required="true"
-                placeholder="知秋把房卡压在请柬上，拍给男友周远看。“今晚别来接我。明早你煎蛋，我慢慢讲。”"
+                placeholder="知秋把房卡压在请柬上，拍给周远。消息写了又删。最后只剩一句，“明早的蛋，我要两个。”"
                 value={draft.body}
                 onChange={(e) => change({ body: e.target.value })}
               />
             </div>
             <div className="field">
               <label htmlFor="fixed">
-                始终不变的事 <small>选填</small>
+                不变的底色 <small>选填</small>
                 <span className="counter">{count(draft.fixed_settings)}/2000</span>
               </label>
               <textarea
                 id="fixed"
                 aria-invalid={invalidField === 'fixed'}
                 aria-describedby={invalidField === 'fixed' ? 'editorError' : undefined}
-                placeholder="例如，周远是知秋交往四年的男友。三个人说好了，谁说“收工”都可以停。"
+                placeholder="周远和知秋相恋四年。他们跟程屿有个约定，谁说“收工”，这一晚就到这里。"
                 value={draft.fixed_settings}
                 onChange={(e) => change({ fixed_settings: e.target.value })}
               />
@@ -274,7 +274,7 @@ export function Editor({
                       change({})
                     }}
                   />
-                  用过去的记忆估算起点
+                  从往事里找起点
                 </label>
                 {history && (
                   <HistoryInit
@@ -313,8 +313,8 @@ export function Editor({
       )}
       {conflict && p && sync && (
         <Modal
-          title="有更新，先对照一下"
-          label={stage ? '取回更新并重新预览' : '对照最新版本'}
+          title="档案有了新版本"
+          label={stage ? '同步并重新预览' : '比对两版'}
           close={() => setConflict(false)}
           confirm={async () => {
             const current = await sync(p.id, draft.base_persona_id, Boolean(stage))
@@ -323,17 +323,17 @@ export function Editor({
           }}
         >
           <p role="alert">
-            {stage ? '正文和选好的档位都还在。' : '你写的内容还在。'}
-            请对照最新版本，再决定要不要覆盖。
+            {stage ? '正文和选好的档位都已保留。' : '草稿还在。'}
+            请先核对差异，再决定是否覆盖。
           </p>
         </Modal>
       )}
       {confirm && (
-        <Modal title="保存这份档案？" label="保存这次修改" close={() => setConfirm(false)} confirm={submit}>
+        <Modal title="保存这份角色档案？" label="确认保存" close={() => setConfirm(false)} confirm={submit}>
           <b>{draft.name}</b>
           {updated && (
             <div className="notice alert">
-              另一位管理员改过这份档案。请逐项对照，取消后还能接着改。
+              有人先一步保存了这份档案。请核对两版内容，选「取消」可继续修改。
               {differences(config(p), draft)}
               <label>
                 <input
@@ -341,19 +341,19 @@ export function Editor({
                   checked={checked}
                   onChange={(e) => setChecked(e.target.checked)}
                 />
-                我已核对，按整份草稿覆盖
+                我已核对，确认用整份草稿覆盖最新版本
               </label>
             </div>
           )}
           {stage && (
             <p>
-              保存后，反差和习惯值都会调到 {value}%。{p && '近期走势归零，习惯的牢固程度不变。'}
-              {p && impact && p.growth.completion_active !== impact.completion_active && (impact.completion_active ? '这次会达到调教目标，之后进度只升不降。' : '这次会解除调教完成状态。')}
+              保存后，反差值和习惯值将一同变为 {value}%。{p && '近期趋势归零，习惯的牢固程度不变。'}
+              {p && impact && p.growth.completion_active !== impact.completion_active && (impact.completion_active ? '保存后达成养成目标，反差值和习惯值只升不降。' : '保存后将解除达标保护。')}
             </p>
           )}
           {stage && impact && <ImpactList impact={impact} personas={state?.personas ?? []} />}
           <p>
-            {scope === '未指定' ? '这份档案暂时只供试聊。到「对话绑定」选好对象后，才会影响日常聊天。' : `${scope}会${state?.settings.enabled === false ? '在反差重新开启时' : '从下条消息开始'}用上这份档案。`}
+            {scope === '未绑定' ? '现在只能试聊。去「对话绑定」选好私聊或群聊，角色才会在日常聊天里显露这一面。' : `${scope}会${state?.settings.enabled === false ? '在重新开启反差后' : '从下一条消息起'}使用这份档案。`}
           </p>
         </Modal>
       )}

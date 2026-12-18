@@ -70,10 +70,10 @@ function mock() {
 test('切换养成页签保留还未添加的成员 ID', () => {
   const p = {...persona, growth:{...persona.growth, access_mode:'whitelist' as const}}
   render(<GrowthPage sync={vi.fn()} state={{...state,host_meta:{...state.host_meta,platforms:[{platform:'qq',platform_instance_id:'one'}]}}} persona={p} write={vi.fn()} dirty={vi.fn()} open={vi.fn()} />)
-  fireEvent.click(screen.getByRole('tab',{name:'NTR 影响名单'}))
+  fireEvent.click(screen.getByRole('tab',{name:'NTR 名单'}))
   fireEvent.change(screen.getAllByLabelText('账号 ID')[0],{target:{value:'123'}})
-  fireEvent.click(screen.getByRole('tab',{name:'怎样养成'}))
-  fireEvent.click(screen.getByRole('tab',{name:'NTR 影响名单'}))
+  fireEvent.click(screen.getByRole('tab',{name:'养成规则'}))
+  fireEvent.click(screen.getByRole('tab',{name:'NTR 名单'}))
   expect((screen.getAllByLabelText('账号 ID')[0] as HTMLInputElement).value).toBe('123')
 })
 
@@ -81,15 +81,15 @@ test('选择超出范围的档位前就能看到限制，撤销选档不提交�
   const dirty = vi.fn()
   const p = { ...persona, growth: { ...persona.growth, min_degree: 20, max_degree: 95 } }
   render(<GrowthPage sync={vi.fn()} state={state} persona={p} write={vi.fn()} dirty={dirty} open={vi.fn()} />)
-  fireEvent.click(screen.getByRole('tab', {name:'手动选档'}))
-  expect(screen.getByRole('button', {name:/换我来约/}).hasAttribute('disabled')).toBe(true)
-  const stage = screen.getByRole('button', {name:/半真半假/})
+  fireEvent.click(screen.getByRole('tab', {name:'手动换档'}))
+  expect(screen.getByRole('button', {name:/这回我约/}).hasAttribute('disabled')).toBe(true)
+  const stage = screen.getByRole('button', {name:/半句玩笑/})
   fireEvent.click(stage)
-  expect(screen.getByText(/我说的是座位好/)).toBeTruthy()
+  expect(screen.getByText(/我说的是那儿靠窗/)).toBeTruthy()
   expect(dirty).toHaveBeenLastCalledWith(true)
-  fireEvent.click(screen.getByText('取消选档'))
+  fireEvent.click(screen.getByText('撤销选档'))
   expect(dirty).toHaveBeenLastCalledWith(false)
-  expect(screen.getByText('用这一档').hasAttribute('disabled')).toBe(true)
+  expect(screen.getByText('换到这一档').hasAttribute('disabled')).toBe(true)
 })
 
 test('3 个分段 Tab 聚焦单区编辑，空白名单提示与权重默认收起，分区写入不提交其他草稿', async () => {
@@ -109,20 +109,20 @@ test('3 个分段 Tab 聚焦单区编辑，空白名单提示与权重默认收�
   )
 
   // 顶部精简状态摘要条 + 3 个分段 Tab
-  expect(screen.getByRole('region', { name: '这份档案的养成进度' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '当前养成进度' })).toBeTruthy()
   const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
-  expect(tabs).toEqual(['怎样养成', 'NTR 影响名单', '手动选档'])
-  fireEvent.click(screen.getByRole('button', { name: '翻看日记' }))
+  expect(tabs).toEqual(['养成规则', 'NTR 名单', '手动换档'])
+  fireEvent.click(screen.getByRole('button', { name: '翻看手记' }))
   expect(viewRecords).toHaveBeenCalledOnce()
 
   // 在「养成规则」填写草稿后切到「NTR 名单」
-  fireEvent.change(screen.getByLabelText('什么算动了心'), { target: { value: '测试引导' } })
-  fireEvent.click(screen.getByRole('tab', { name: 'NTR 影响名单' }))
-  expect(screen.getByText(/谁的分量更重/).closest('details')?.open).toBe(false)
+  fireEvent.change(screen.getByLabelText('怎样才算动了心'), { target: { value: '测试引导' } })
+  fireEvent.click(screen.getByRole('tab', { name: 'NTR 名单' }))
+  expect(screen.getByText(/谁的话更有分量/).closest('details')?.open).toBe(false)
   fireEvent.change(screen.getByLabelText('谁的话算数'), { target: { value: 'whitelist' } })
   expect(screen.getByText(/谁的话都不算/)).toBeTruthy()
-  fireEvent.click(screen.getByText('保存影响名单'))
-  fireEvent.click(await screen.findByRole('button', { name: '保存这次修改' }))
+  fireEvent.click(screen.getByText('保存名单与分量'))
+  fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
   await waitFor(() => expect(write).toHaveBeenCalledOnce())
   expect(write.mock.calls[0][1]).toMatchObject({
     access_mode: 'whitelist',
@@ -133,7 +133,7 @@ test('3 个分段 Tab 聚焦单区编辑，空白名单提示与权重默认收�
   expect(write.mock.calls[0][1]).not.toHaveProperty('guide')
 
   // 切回「养成规则」草稿依然保留
-  fireEvent.click(screen.getByRole('tab', { name: /怎样养成/ }))
+  fireEvent.click(screen.getByRole('tab', { name: /养成规则/ }))
   expect(screen.getByDisplayValue('测试引导')).toBeTruthy()
 })
 test('影响变化后保留名单草稿，重新预览带回新的确认标识', async () => {
@@ -149,11 +149,11 @@ test('影响变化后保留名单草稿，重新预览带回新的确认标识',
       open={vi.fn()}
     />,
   )
-  fireEvent.click(screen.getByRole('tab', { name: 'NTR 影响名单' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'NTR 名单' }))
   fireEvent.change(screen.getByLabelText('谁的话算数'), { target: { value: 'whitelist' } })
   const save = async () => {
-    fireEvent.click(screen.getByText('保存影响名单'))
-    fireEvent.click(await screen.findByRole('button', { name: '保存这次修改' }))
+    fireEvent.click(screen.getByText('保存名单与分量'))
+    fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
   }
   await save()
   await screen.findByText('请重新确认')
@@ -212,20 +212,20 @@ test.each(['impact', 'growth.update_config'])(
     vi.stubGlobal('scrollTo', vi.fn())
     render(<App />)
     fireEvent.click(await screen.findByText('反差养成', { selector: 'button' }))
-    fireEvent.change(screen.getByLabelText('什么算动了心'), { target: { value: '未提交的引导' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'NTR 影响名单' }))
+    fireEvent.change(screen.getByLabelText('怎样才算动了心'), { target: { value: '未提交的引导' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'NTR 名单' }))
     fireEvent.change(screen.getByLabelText('谁的话算数'), { target: { value: 'whitelist' } })
-    fireEvent.click(screen.getByText('保存影响名单'))
-    const confirm = () => screen.findByRole('button', { name: '保存这次修改' })
+    fireEvent.click(screen.getByText('保存名单与分量'))
+    const confirm = () => screen.findByRole('button', { name: '确认保存' })
     if (at !== 'impact') fireEvent.click(await confirm())
-    fireEvent.click(await screen.findByRole('button', { name: '取回更新并重新预览' }))
+    fireEvent.click(await screen.findByRole('button', { name: '同步并重新预览' }))
     const retry = await confirm()
     const writes = () => apiPost.mock.calls.filter(([, r]) => r.action === 'growth.update_config')
     expect(writes()).toHaveLength(at === 'impact' ? 0 : 1)
     expect(screen.getByText('93.12%')).toBeTruthy()
-    expect(screen.getByText(/别人也改过这份档案/)).toBeTruthy()
+    expect(screen.getByText(/有人改过这份档案/)).toBeTruthy()
     fireEvent.click(retry)
-    await screen.findByText('养成规则已保存')
+    await screen.findByText('养成设置已保存')
     expect(writes().at(-1)?.[1]).toMatchObject({
       version: 4,
       payload: {
@@ -237,10 +237,10 @@ test.each(['impact', 'growth.update_config'])(
       },
     })
     expect(writes().at(-1)?.[1].payload).not.toHaveProperty('guide')
-    fireEvent.click(screen.getByRole('tab', { name: /怎样养成/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /养成规则/ }))
     expect(screen.getByDisplayValue('未提交的引导')).toBeTruthy()
     expect(screen.getByDisplayValue('慢热')).toBeTruthy()
-    fireEvent.click(screen.getByText('养成日记'))
+    fireEvent.click(screen.getByText('养成手记'))
     expect(screen.getByText('放弃修改')).toBeTruthy()
   },
 )
@@ -264,10 +264,10 @@ test('确认时进度越界可同步后调整范围，不能跳过校验重试�
       open={vi.fn()}
     />,
   )
-  fireEvent.change(screen.getByLabelText('最高反差 %'), { target: { value: '93' } })
-  fireEvent.click(screen.getByText('保存养成方式'))
-  fireEvent.click(await screen.findByRole('button', { name: '保存这次修改' }))
-  fireEvent.click(await screen.findByRole('button', { name: '取回进度，重设范围' }))
+  fireEvent.change(screen.getByLabelText('反差上限 %'), { target: { value: '93' } })
+  fireEvent.click(screen.getByText('保存养成规则'))
+  fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
+  fireEvent.click(await screen.findByRole('button', { name: '同步进度，重设范围' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(sync).toHaveBeenCalledWith('p')
   expect(write).toHaveBeenCalledOnce()
@@ -300,10 +300,10 @@ test('养成页同步时若服务端已改为独立人格仍拒绝覆盖并保�
   vi.stubGlobal('scrollTo', vi.fn())
   render(<App />)
   fireEvent.click(await screen.findByText('反差养成', { selector: 'button' }))
-  fireEvent.change(screen.getByLabelText('什么算动了心'), { target: { value: '保留养成草稿' } })
-  fireEvent.click(screen.getByText('保存养成方式'))
-  fireEvent.click(await screen.findByRole('button', { name: '取回更新并重新预览' }))
-  await screen.findByText('这份档案或原人格已找不到。草稿还在，请检查原人格再试。')
+  fireEvent.change(screen.getByLabelText('怎样才算动了心'), { target: { value: '保留养成草稿' } })
+  fireEvent.click(screen.getByText('保存养成规则'))
+  fireEvent.click(await screen.findByRole('button', { name: '同步并重新预览' }))
+  await screen.findByText('找不到档案或原人格。草稿还在，请核对后重试。')
   fireEvent.click(screen.getByText('取消'))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(screen.getByDisplayValue('保留养成草稿')).toBeTruthy()
@@ -338,9 +338,9 @@ test('聚合时间段与互动分开展示，百分比去尾零，图表保留�
   expect(screen.getByText('互动评估')).toBeTruthy()
   expect(document.body.textContent).toContain(new Date(60000).toLocaleString())
   expect(document.body.textContent).toContain('习惯值 78% → 78.12%')
-  expect(document.body.textContent).toContain('调教目标 80.1%')
-  expect(screen.getByText('实际变动 0 个百分点')).toBeTruthy()
-  expect(screen.getByText('实际变动 -0.12 个百分点')).toBeTruthy()
+  expect(document.body.textContent).toContain('养成目标 80.1%')
+  expect(screen.getByText('实际变化 0 个百分点')).toBeTruthy()
+  expect(screen.getByText('实际变化 -0.12 个百分点')).toBeTruthy()
   expect(document.body.textContent).not.toContain('92.004')
   expect(Number(document.querySelector('circle')?.getAttribute('cy'))).toBeCloseTo(
     172 - 92.004 * 1.52,
@@ -353,7 +353,7 @@ test('曲线及明细共用选择，建议下降仍可显示实际无变化', as
   render(<Records persona={persona} />)
   await screen.findByText('保护已启用')
   expect(document.querySelectorAll('polyline')).toHaveLength(2)
-  expect(screen.getByText(/实际变动 0/)).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('显示条数'), { target: { value: '50' } })
+  expect(screen.getByText(/实际变化 0/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('显示最近几条'), { target: { value: '50' } })
   await waitFor(() => expect(api.mock.calls.at(-1)?.[1].payload.limit).toBe(50))
 })

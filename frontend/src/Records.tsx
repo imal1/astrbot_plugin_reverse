@@ -5,12 +5,12 @@ import { growthStatus, unhealthy } from './Overview'
 import type { Logs, LogEntry, Progress, Persona, Snapshot, Write } from './types'
 import { Cell, Modal, percent, points, range } from './ui'
 export type RecordsTab = 'progress' | 'diagnostics'
-const trends = { up: '渐强', flat: '持平', down: '回落' }
+const trends = { up: '渐浓', flat: '持平', down: '渐淡' }
 export function Metrics({ value: g }: { value: Progress }) {
   const values = [percent(g.x), percent(g.h), percent(g.c), trends[g.trend]]
   return (
     <div className="stats">
-      {['反差值', '习惯值', '习惯有多牢', '近期走势'].map((title, i) => (
+      {['反差值', '习惯值', '习惯有多深', '近期趋势'].map((title, i) => (
         <div className="od-stat infoBox" key={title}>
           <small>{title}</small>
           <b>{values[i]}</b>
@@ -39,9 +39,9 @@ function Chart({ records }: { records: LogEntry[] }) {
         className="plot graph"
         viewBox="0 0 600 208"
         role="img"
-        aria-label="反差和习惯值随记录变化的曲线"
+        aria-label="反差值与习惯值的变化曲线"
       >
-        <title>蓝色实线看反差，绿色虚线看习惯</title>
+        <title>蓝色实线是反差值，绿色虚线是习惯值</title>
         {[0, 25, 50, 75, 100].map((v) => (
           <g key={v}>
             <text x="0" y={y(v) + 5}>
@@ -68,9 +68,9 @@ function Chart({ records }: { records: LogEntry[] }) {
                 strokeWidth="2"
               >
                 <title>
-                  {new Date(r.timestamp).toLocaleString()} · 当时的反差 {percent(r.after.x)} · 当时的习惯值{' '}
+                  {new Date(r.timestamp).toLocaleString()} · 反差值 {percent(r.after.x)} · 习惯值{' '}
                   {percent(r.after.h)}
-                  {r.count && ' · 自然变化 ' + r.count + ' 次'}
+                  {r.count && ' · 随时间变化 ' + r.count + ' 次'}
                 </title>
               </circle>
             ))}
@@ -112,17 +112,17 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
     <>
       <section className="card">
         <div className="bar">
-          <h2>{compact ? '最近 14 次变化' : '反差与习惯'}</h2>
-          {!!data?.records.length && !busy && !error && <small>最新一笔在最右边</small>}
+          <h2>{compact ? '近 14 次变化' : '反差与习惯'}</h2>
+          {!!data?.records.length && !busy && !error && <small>最右边是最新一笔</small>}
         </div>
         <div className="pad od-stack g16">
           {!compact && (
             <div className="adminLine">
               {(['source', 'event_type', 'direction', 'limit'] as const).map((k, i) => (
                 <label className="field" key={k}>
-                  {['来自哪里', '发生了什么', '反差走向', '显示条数'][i]}
+                  {['对话来源', '变化起因', '变化方向', '显示最近几条'][i]}
                   <select
-                    aria-label={['来自哪里', '发生了什么', '反差走向', '显示条数'][i]}
+                    aria-label={['对话来源', '变化起因', '变化方向', '显示最近几条'][i]}
                     value={filters[k]}
                     onChange={(e) =>
                       setFilters({
@@ -152,43 +152,43 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                 </label>
               ))}
               <button className="quiet" onClick={() => setFilters({ ...initial })}>
-                重置筛选
+                清除筛选
               </button>
             </div>
           )}
           {busy ? (
-            <p role="status">正在读取养成日记…</p>
+            <p role="status">正在翻开养成手记…</p>
           ) : error ? (
             <div role="alert">
               {error}
               <button className="link" onClick={() => setFilters({ ...filters })}>
-                再试一次
+                重试
               </button>
             </div>
           ) : data?.records.length ? (
             <Chart records={data.records} />
           ) : (
-            <div className="empty">{filters.direction || filters.event_type || filters.source ? '没有匹配的日记。点「重置筛选」看看其他变化。' : '还没记下第一笔。等一次聊天评估结束，或手动保存一个档位，再来看看。'}</div>
+            <div className="empty">{filters.direction || filters.event_type || filters.source ? '没找到符合条件的记录。清除筛选后再看看。' : '第一笔还没落下。等一次聊天评估结束，或手动换档后，再来翻看。'}</div>
           )}
         </div>
       </section>
       {!compact && !busy && !error && !!data?.records.length && (
         <section className="card assessments">
           <div className="bar">
-            <h2>每一笔变化</h2>
-            <small>从最近一次看起 · {data.records.length} 条</small>
+            <h2>变化明细</h2>
+            <small>由近到远 · {data.records.length} 条</small>
           </div>
           <div className="rows">
             <div className="dataGrid tableHead">
-              <span>何时何地</span>
+              <span>时间与对话</span>
               <span>事件与当事人</span>
-              <span>走向与幅度</span>
-              <span>前后对照</span>
-              <span>变化缘由</span>
+              <span>方向与幅度</span>
+              <span>变化前后</span>
+              <span>缘由</span>
             </div>
             {data.records.map((r, i) => (
               <div key={i} className="dataGrid">
-                <Cell label="何时何地">
+                <Cell label="时间与对话">
                   {r.start_timestamp != null && new Date(r.start_timestamp).toLocaleString() + ' 到 '}
                   {new Date(r.timestamp).toLocaleString()}
                   <br />
@@ -202,23 +202,23 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                   <br />
                   {r.target}
                 </Cell>
-                <Cell label="走向与幅度">
-                  {trends[r.direction as Progress['trend']]}{r.event_type === '互动评估' && ` · 影响强度 ${r.strength}`}
+                <Cell label="方向与幅度">
+                  {trends[r.direction as Progress['trend']]}{r.event_type === '互动评估' && ` · 影响程度 ${r.strength}`}
                   <br />
                   <span>
-                    实际变动 {points(r.delta) > 0 ? '+' : ''}
+                    实际变化 {points(r.delta) > 0 ? '+' : ''}
                     {points(r.delta)} 个百分点
                   </span>
                 </Cell>
-                <Cell label="前后对照">
+                <Cell label="变化前后">
                   反差值 {percent(r.before.x)} → {percent(r.after.x)}
                   <br />
                   习惯值 {percent(r.before.h)} → {percent(r.after.h)}
                 </Cell>
-                <Cell label="变化缘由">
+                <Cell label="缘由">
                   <p>{r.reason}</p>
                   <small>
-                    调教目标 {percent(r.threshold)} · {r.completion_active ? '不再回落' : '未锁定'}
+                    养成目标 {percent(r.threshold)} · {r.completion_active ? '已受保护' : '未受保护'}
                   </small>
                 </Cell>
               </div>
@@ -237,10 +237,10 @@ function missingModel(state: Snapshot) {
     (s.eval_model_mode === 'custom_llm' && !s.eval_model_id)
 }
 export function serviceStatusOf(state: Snapshot) {
-  if (!state.settings.enabled) return '已暂停反差' as const
+  if (!state.settings.enabled) return '反差已暂停' as const
   if (state.diagnostics.some((d) => d.status === 'error') || state.personas.some(unhealthy))
-    return '有异常' as const
-  if (!(state.host_meta.chat_models?.length) || missingModel(state)) return '需配置模型' as const
+    return '需处理' as const
+  if (!(state.host_meta.chat_models?.length) || missingModel(state)) return '模型待配置' as const
   return '运行正常' as const
 }
 
@@ -270,14 +270,14 @@ export function RecordsPage({
   const paused = state.personas.filter((p) => p.growth.paused_reason)
   const healthy = !state.diagnostics.length && models.length > 0 && !paused.length && !hasIssue && !missingModel(state)
   const titles = {
-    'fusion.clear': '删除所有合成缓存？',
-    'fusion.rebuild': '为全部档案重新合成？',
+    'fusion.clear': '清除所有档案的合成缓存？',
+    'fusion.rebuild': '为所有档案重新合成设定？',
   }
   return (
     <div className="adminStack">
       <header className="hero">
         <div className="grow">
-          <h1>养成日记</h1>
+          <h1>养成手记</h1>
           {tab === 'progress' && persona && <p className="sub">{range(state.bindings, persona.id)}</p>}
         </div>
         {tab === 'progress' && persona && (
@@ -293,7 +293,7 @@ export function RecordsPage({
           </label>
         )}
       </header>
-      <div className="segTabs" role="tablist" aria-label="日记和运行状态">
+      <div className="segTabs" role="tablist" aria-label="养成手记与运行状态">
         <button
           type="button"
           role="tab"
@@ -313,7 +313,7 @@ export function RecordsPage({
           运行检查
           {hasIssue ? (
             <i className="dot red" aria-hidden="true" />
-          ) : serviceStatus === '需配置模型' ? (
+          ) : serviceStatus === '模型待配置' ? (
             <i className="dot amber" aria-hidden="true" />
           ) : null}
         </button>
@@ -322,8 +322,8 @@ export function RecordsPage({
         <div className="adminStack" role="tabpanel" aria-label="每次变化">
           {!persona ? (
             <section className="card empty">
-              <h3>还没有能写进日记的角色</h3>
-              <p className="sub">先建一份档案。等角色有了变化，再来看看是哪次聊天起了作用。</p>
+              <h3>还没有角色入册</h3>
+              <p className="sub">先建一份角色档案。等角色有了变化，再来翻看缘由。</p>
               <button className="primary" onClick={() => open('')}>
                 新建角色档案
               </button>
@@ -333,8 +333,8 @@ export function RecordsPage({
               <section className="card">
                 <div className="bar">
                   <h2>
-                    现在走到了 ·{' '}
-                    {persona.base_persona_id ? stages[stageOf(persona.growth.x)][0] : '只用私下设定'}
+                    如今 ·{' '}
+                    {persona.base_persona_id ? stages[stageOf(persona.growth.x)][0] : '只用另一面'}
                   </h2>
                   <span className="tag">{growthStatus(persona, state.settings.enabled)}</span>
                   {persona.base_persona_id && persona.growth.completion_active && <span className="tag">调教完成</span>}
@@ -364,7 +364,7 @@ export function RecordsPage({
             </div>
             <div className="pad od-stack g16">
               <p>
-                {state.settings.enabled ? '反差已开启' : '反差暂停中'} ·{' '}
+                {state.settings.enabled ? '反差已开启' : '反差已暂停'} ·{' '}
                 {state.host_meta.platforms?.length ?? 0} 个机器人 · {models.length} 个聊天模型可选 ·{' '}
                 {decisionModels.length} 个决策模型可选
               </p>
@@ -373,26 +373,26 @@ export function RecordsPage({
                   {d.message}
                 </div>
               ))}
-              {missingModel(state) && <p className="notice alert">有模型找不到了。请在「全局设置」换一个可用的模型。</p>}
+              {missingModel(state) && <p className="notice alert">有模型已不可用。请到「全局设置」重新选择。</p>}
               {!models.length && (
-                <p className="notice alert">还没有聊天模型。请在 AstrBot 添加，再点顶部的「重新载入」。</p>
+                <p className="notice alert">还没有聊天模型。请先在 AstrBot 添加，再点顶栏的「刷新」。</p>
               )}
               {paused.map((p) => (
                 <p key={p.id} className="notice alert">
                   {p.name} · {p.growth.paused_reason}
                 </p>
               ))}
-              {healthy && state.settings.enabled && <small>最近没有异常记录。</small>}
+              {healthy && state.settings.enabled && <small>暂无异常记录。</small>}
             </div>
           </section>
           <section className="card">
             <div className="bar">
-              <h2>已合成的设定</h2>
+              <h2>合成缓存</h2>
               <button className="btn" disabled={!state.personas.some(p => p.base_persona_id)} onClick={() => select('fusion.rebuild')}>
-                重新合成全部
+                全部重新合成
               </button>
               <button className="btn" disabled={!state.personas.length} onClick={() => select('fusion.clear')}>
-                清空合成缓存
+                清除全部合成缓存
               </button>
             </div>
             <div className="rows">
@@ -402,7 +402,7 @@ export function RecordsPage({
                   <Cache persona={p} write={write} />
                 </div>
               ))}
-              {!state.personas.length && <div className="empty">还没有建档</div>}
+              {!state.personas.length && <div className="empty">暂无角色档案</div>}
             </div>
           </section>
         </div>
@@ -410,14 +410,14 @@ export function RecordsPage({
       {op && (
         <Modal
           title={titles[op]}
-          label={op === 'fusion.clear' ? '清空合成缓存' : '重新合成全部'}
+          label={op === 'fusion.clear' ? '清除全部合成缓存' : '全部重新合成'}
           close={() => select('')}
           confirm={async () => {
             await write(op, {})
             select('')
           }}
         >
-          <p>这次会处理全部 {state.personas.length} 份档案的合成缓存。对话绑定和养成进度不变。</p>
+          <p>本次涉及全部 {state.personas.length} 份档案的合成缓存。对话绑定和养成进度不变。</p>
         </Modal>
       )}
     </div>

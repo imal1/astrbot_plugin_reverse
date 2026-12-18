@@ -16,25 +16,25 @@ const pages = [
   ['角色档案', Drama],
   ['对话绑定', Network],
   ['反差养成', Sprout],
-  ['养成日记', ChartNoAxesCombined],
+  ['养成手记', ChartNoAxesCombined],
   ['全局设置', Settings2],
 ] as const
 const feedback: Record<string, string> = {
-  'persona.create': '档案建好了，选个对话试试吧',
-  'persona.update': '角色设定已保存',
-  'persona.import': '档案已导入，还没绑定对话',
-  'persona.duplicate': '已另存一份档案',
-  'persona.delete': '档案和相关绑定已删除',
-  'memory.history_init_confirm': '已按记忆估算的进度建档',
-  'binding.upsert': '已记下这次绑定',
-  'binding.delete': '这条绑定已移除',
-  'growth.update_config': '养成规则已保存',
-  'growth.set_stage': '新档位已生效',
-  'growth.reset': '已回到起始进度',
-  'settings.update': '全局设置已更新',
-  'data.clear_all': '已清空反差，设置已恢复默认',
-  'fusion.clear': '已清掉合成的设定',
-  'fusion.rebuild': '合成结束，可在「运行检查」查看详情',
+  'persona.create': '档案已保存。去「对话绑定」选人或群，就能用上它。',
+  'persona.update': '档案已更新',
+  'persona.import': '档案已导入，尚未用于聊天',
+  'persona.duplicate': '已保存为新档案',
+  'persona.delete': '档案已删除，相关绑定已解除',
+  'memory.history_init_confirm': '已按确认的起点建档',
+  'binding.upsert': '对话已绑定',
+  'binding.delete': '已解除这条绑定',
+  'growth.update_config': '养成设置已保存',
+  'growth.set_stage': '已换到所选档位',
+  'growth.reset': '已恢复建档时的进度',
+  'settings.update': '全局设置已保存',
+  'data.clear_all': '反差数据已清空，设置已还原',
+  'fusion.clear': '已清除合成缓存',
+  'fusion.rebuild': '合成已结束，结果见「运行检查」',
 }
 export function App() {
   const [state, setState] = useState<Snapshot>(),
@@ -64,7 +64,7 @@ export function App() {
       if (ticket !== snapshotRequest.current) return
       setDirty(false)
       setState(result)
-      if (state) setNotice('已取回最新数据')
+      if (state) setNotice('已同步最新内容')
       setRevision((n) => n + 1)
     } catch (e) {
       if (ticket === snapshotRequest.current) setError(failure(e))
@@ -77,7 +77,7 @@ export function App() {
   ) {
     const ticket = ++snapshotRequest.current
     const result = await request<Snapshot>('snapshot')
-    if (ticket !== snapshotRequest.current) throw new Error('你已切换页面，请再同步一次。')
+    if (ticket !== snapshotRequest.current) throw new Error('页面已切换，请再同步一次。')
     const persona = result.personas.find((p) => p.id === personaId)
     const baseId = draftBaseId === undefined ? persona?.base_persona_id : draftBaseId
     const needsBase = requireBase || (Boolean(baseId) && baseId !== persona?.base_persona_id)
@@ -85,7 +85,7 @@ export function App() {
       !persona ||
       (needsBase && (!baseId || !result.host_meta.base_personas.some((b) => b.id === baseId)))
     )
-      throw new Error('这份档案或原人格已找不到。草稿还在，请检查原人格再试。')
+      throw new Error('找不到档案或原人格。草稿还在，请核对后重试。')
     setId(personaId)
     setState(result)
     setError('')
@@ -109,7 +109,7 @@ export function App() {
     return () => window.removeEventListener('beforeunload', before)
   }, [dirty])
   const write: Write = async (action, payload) => {
-    if (!state || lock.current) throw new Error('上一次修改还在保存，请稍等。')
+    if (!state || lock.current) throw new Error('上次修改仍在保存，请稍等。')
     const key = JSON.stringify([state.version, action, payload])
     if (key !== attempt.current.key) attempt.current = { key, id: crypto.randomUUID() }
     snapshotRequest.current++
@@ -117,7 +117,7 @@ export function App() {
     try {
       const result = await request<Snapshot>(action, payload, state.version, attempt.current.id)
       setState(result)
-      setNotice(feedback[action] ?? '修改已保存')
+      setNotice(feedback[action] ?? '已保存')
       attempt.current = { key: '', id: '' }
       return result
     } finally {
@@ -148,9 +148,9 @@ export function App() {
         {error ? (
           <>
             <p role="alert">{error}</p>
-            <button className="primary" onClick={load}>再试一次</button>
+            <button className="primary" onClick={load}>重试</button>
           </>
-        ) : '正在从 AstrBot 读取档案…'}
+        ) : '正在读取 AstrBot 档案…'}
       </div>
     )
   const selected = state.personas.find((p) => p.id === id)
@@ -165,7 +165,7 @@ export function App() {
       <header id="rail">
         <div className="topbar">
           <div className="brand"><img src={logo} alt="" />反差</div>
-          <nav aria-label="反差主菜单">
+          <nav aria-label="反差导航">
             {pages.map(([name, Icon], i) => (
               <button key={name} aria-current={page === i ? 'page' : undefined}
                 onClick={() => { if (page !== i || editing) guard(() => go(i)) }}>
@@ -174,26 +174,26 @@ export function App() {
             ))}
           </nav>
           <div className="tools end od-row">
-            <button className="service" title="检查插件和模型" onClick={() => guard(() => go(3, id, false, 'diagnostics'))}>
-              <i className={'dot ' + (status === '运行正常' ? 'on' : status === '需配置模型' ? 'amber' : status === '有异常' ? 'red' : '')} />
+            <button className="service" title="查看运行状态" onClick={() => guard(() => go(3, id, false, 'diagnostics'))}>
+              <i className={'dot ' + (status === '运行正常' ? 'on' : status === '模型待配置' ? 'amber' : status === '需处理' ? 'red' : '')} />
               {status}
             </button>
-            <button className="ic" aria-label="重新载入" title="重新载入" onClick={() => guard(() => void load())}><RefreshCw /></button>
-            <button className="ic" aria-label="使用手册" title="使用手册" onClick={() => setGuide(true)}><BookOpen /></button>
+            <button className="ic" aria-label="刷新" title="刷新" onClick={() => guard(() => void load())}><RefreshCw /></button>
+            <button className="ic" aria-label="使用指南" title="使用指南" onClick={() => setGuide(true)}><BookOpen /></button>
           </div>
         </div>
       </header>
       <main className="desk" key={revision}>
         {error && <p className="notice alert mb" role="alert">{error}</p>}
         {!state.settings.enabled && (
-          <p className="notice alert mb">反差已暂停。当前对话沿用 AstrBot 的人格，原来的绑定和养成进度都在。</p>
+          <p className="notice alert mb">反差已暂停。聊天暂用 AstrBot 原人格，绑定和进度都会保留。</p>
         )}
         {page === 0 && (editing ? (
           <>
             <div className="backlist od-row">
-              <button className="link" onClick={() => guard(() => go(0))}>全部档案</button>
+              <button className="link" onClick={() => guard(() => go(0))}>返回档案列表</button>
               {state.personas.length > 0 && (
-                <select className="auto end" aria-label="换一份档案" value={id} onChange={(e) => open(e.target.value)}>
+                <select className="auto end" aria-label="切换档案" value={id} onChange={(e) => open(e.target.value)}>
                   {!selected && <option value="">新建档案</option>}
                   {state.personas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
@@ -220,7 +220,7 @@ export function App() {
             <header className="hero">
               <div className="grow">
                 <h1>{pages[2][0]}</h1>
-                {current && <p className="sub">{range(state.bindings, current.id)}{state.bindings.some(b => b.persona_id === current.id) && ' · 共用这份养成进度'}</p>}
+                {current && <p className="sub">{range(state.bindings, current.id)}{state.bindings.some(b => b.persona_id === current.id) && ' · 共享养成进度'}</p>}
               </div>
               {current && (
                 <label className="field">选择档案
@@ -235,8 +235,8 @@ export function App() {
             </header>
             {!current ? (
               <section className="card empty">
-                <h3>给角色写下另一面</h3>
-                <p>建档时选一份 AstrBot 原人格，再回这里开启自动养成。</p>
+                <h3>角色的另一面，从哪儿开始？</h3>
+                <p>新建档案时选好 AstrBot 原人格，再来设置养成。</p>
                 <button className="primary" onClick={() => open('')}>新建角色档案</button>
               </section>
             ) : (
@@ -254,9 +254,9 @@ export function App() {
       </main>
       {guide && <GuideDrawer page={page} close={() => setGuide(false)} />}
       {leave && (
-        <Modal title="这次修改要放弃吗？" label="放弃修改" danger close={() => setLeave(undefined)}
+        <Modal title="要放弃这次修改吗？" label="放弃修改" danger close={() => setLeave(undefined)}
           confirm={async () => { setLeave(undefined); leave() }}>
-          离开会丢掉这页的草稿。选「取消」就能接着写。
+          离开后，未保存的内容会丢失。选「取消」继续编辑。
         </Modal>
       )}
       {notice && <div className="toast" role="status">{notice}</div>}

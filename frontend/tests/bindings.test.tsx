@@ -16,24 +16,24 @@ test('双区平铺、群聊区自动锁定且单平台实例自动选中，批�
     />,
   )
 
-  expect(screen.getByRole('region', { name: '私聊对象' })).toBeTruthy()
-  expect(screen.getByRole('region', { name: '群聊对象' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '私聊绑定' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '群聊绑定' })).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: '给群聊选角色' }))
   expect(screen.queryByLabelText('对话类型')).toBeNull()
   expect(screen.getByText('aiocqhttp / example')).toBeTruthy()
-  expect(screen.queryByLabelText(/选机器人/)).toBeNull()
+  expect(screen.queryByLabelText(/选择机器人/)).toBeNull()
 
   const ids = screen.getByLabelText(/群聊 ID/)
   fireEvent.change(ids, { target: { value: '100\n' + '1'.repeat(65) } })
-  const submit = () => fireEvent.click(screen.getByRole('button', { name: '查看变更' }))
+  const submit = () => fireEvent.click(screen.getByRole('button', { name: '预览变更' }))
   submit()
   expect(screen.getByRole('alert').textContent).toContain('64')
   expect(preview).not.toHaveBeenCalled()
 
   fireEvent.change(ids, { target: { value: ' 100\n200\n100 ' } })
   submit()
-  await screen.findByText('应用绑定')
+  await screen.findByText('确认绑定')
   expect(preview).toHaveBeenCalledOnce()
   expect(preview.mock.calls[0][0]).toMatchObject({
     action: 'binding.upsert',
@@ -69,7 +69,7 @@ test('支持从近期活跃对象快选并与手动输入混合去重提交', as
       platform_instance_id: 'bot1',
       target_id: 'u_alice',
       overrides: '默认设置',
-      unbind_fallback: 'AstrBot 的人格',
+      unbind_fallback: 'AstrBot 原人格',
     },
   ]
 
@@ -85,14 +85,14 @@ test('支持从近期活跃对象快选并与手动输入混合去重提交', as
   )
 
   fireEvent.click(screen.getByRole('button', { name: '给私聊选角色' }))
-  const chipGroup = screen.getByRole('group', { name: '最近聊过的对象' })
+  const chipGroup = screen.getByRole('group', { name: '最近的对话' })
   expect(within(chipGroup).getByText('u_alice')).toBeTruthy()
-  expect(within(chipGroup).getByText('已选「春雨」')).toBeTruthy()
+  expect(within(chipGroup).getByText('已绑定「春雨」')).toBeTruthy()
   expect(within(chipGroup).getByRole('button', { name: /u_alice/ }).hasAttribute('disabled')).toBe(true)
   const ids = screen.getByLabelText(/对方的用户 ID/)
   fireEvent.change(ids, { target: { value: 'u_alice\nu_bob\nu_bob' } })
-  expect(screen.getByText(/选中 2 位/)).toBeTruthy()
-  fireEvent.click(screen.getByText('查看变更'))
+  expect(screen.getByText(/已选 2 位/)).toBeTruthy()
+  fireEvent.click(screen.getByText('预览变更'))
   expect(preview).not.toHaveBeenCalled()
   expect(screen.getByRole('alert').textContent).toContain('u_alice')
   fireEvent.change(ids, { target: { value: '' } })
@@ -105,8 +105,8 @@ test('支持从近期活跃对象快选并与手动输入混合去重提交', as
   expect(textarea.value).toBe('u_bob')
   fireEvent.change(textarea, { target: { value: 'u_bob\nu_charlie' } })
 
-  fireEvent.click(screen.getByRole('button', { name: '查看变更' }))
-  fireEvent.click(await screen.findByRole('button', { name: '应用绑定' }))
+  fireEvent.click(screen.getByRole('button', { name: '预览变更' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认绑定' }))
   await waitFor(() => expect(save).toHaveBeenCalledOnce())
   expect(save).toHaveBeenCalledWith(
     'binding.upsert',
@@ -138,19 +138,19 @@ test('切换实例或平台后，旧快选对象不能进入新场景的影响�
   )
   fireEvent.click(screen.getByRole('button', { name: '给群聊选角色' }))
   const ids = screen.getByLabelText(/群聊 ID/) as HTMLTextAreaElement
-  const submit = screen.getByRole('button', { name: '查看变更' })
+  const submit = screen.getByRole('button', { name: '预览变更' })
   fireEvent.click(screen.getByRole('button', { name: 'group0' }))
   expect(ids.value).toBe('group0')
-  fireEvent.change(screen.getByLabelText(/选机器人/), { target: { value: 'bot2' } })
+  fireEvent.change(screen.getByLabelText(/选择机器人/), { target: { value: 'bot2' } })
   expect(ids.value).toBe('')
   fireEvent.click(submit)
   expect(preview).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'group1' }))
-  fireEvent.change(screen.getByLabelText(/选消息平台/), { target: { value: 'telegram' } })
+  fireEvent.change(screen.getByLabelText(/选择消息平台/), { target: { value: 'telegram' } })
   expect(ids.value).toBe('')
   fireEvent.click(screen.getByRole('button', { name: 'group2' }))
   fireEvent.click(submit)
-  await screen.findByText('应用绑定')
+  await screen.findByText('确认绑定')
   expect(preview.mock.calls[0][0].payload).toMatchObject({ ...platforms[2], target_ids: ['group2'] })
 })
 
@@ -181,11 +181,11 @@ test('私聊/群聊顶部兜底规则与顶栏查询生效人格正常可用', a
     />,
   )
 
-  const privateSection = screen.getByRole('region', { name: '私聊对象' })
+  const privateSection = screen.getByRole('region', { name: '私聊绑定' })
   fireEvent.click(within(privateSection).getByText('默认角色'))
-  fireEvent.click(within(privateSection).getByRole('button', { name: '设置默认角色' }))
-  fireEvent.click(screen.getByRole('button', { name: '查看变更' }))
-  fireEvent.click(await screen.findByRole('button', { name: '应用绑定' }))
+  fireEvent.click(within(privateSection).getByRole('button', { name: '选默认角色' }))
+  fireEvent.click(screen.getByRole('button', { name: '预览变更' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认绑定' }))
   await waitFor(() => expect(save).toHaveBeenCalledOnce())
   expect(save).toHaveBeenCalledWith(
     'binding.upsert',
@@ -197,11 +197,11 @@ test('私聊/群聊顶部兜底规则与顶栏查询生效人格正常可用', a
     }),
   )
 
-  fireEvent.click(screen.getByRole('button', { name: '查当前角色' }))
+  fireEvent.click(screen.getByRole('button', { name: '查看当前角色' }))
   fireEvent.change(screen.getByLabelText(/对方的用户 ID/), { target: { value: 'u_1' } })
-  fireEvent.click(screen.getByRole('button', { name: '查一下' }))
-  expect(await screen.findByText(/这段对话使用 · 春雨/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '查询' }))
+  expect(await screen.findByText(/当前角色 · 春雨/)).toBeTruthy()
   fireEvent.change(screen.getByLabelText(/对话类型/), { target: { value: 'group' } })
   expect((screen.getByLabelText(/群聊 ID/) as HTMLInputElement).value).toBe('')
-  expect(screen.queryByText(/这段对话使用 · 春雨/)).toBeNull()
+  expect(screen.queryByText(/当前角色 · 春雨/)).toBeNull()
 })
