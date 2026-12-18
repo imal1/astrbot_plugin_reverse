@@ -24,6 +24,14 @@
 
 ![反差人格的群聊版和私聊版参考同一个基础人格，分别绑定群聊和私聊。](docs/images/roles.png)
 
+### 有了独立人格，还需要反差吗？
+
+只想给不同会话指定人格，用 [AstrBot 自带的会话设置](https://docs.astrbot.app/use/custom-rules.html)就够了。想让**同一位领队越聊越偏心**，就开启反差养成，原人格 ID 和权限都不变。
+
+<p align="center">
+  <img src="docs/images/persona-choice.svg" width="620" alt="用独立人格，群聊选领队，私聊选朋友。用反差养成，同一位领队从克制到关心，再到偏心。">
+</p>
+
 ## 安装
 
 准备好 **AstrBot `>=4.30.4,<5`** 和可用的聊天模型。安装包已包含管理页，无需安装额外 Python 依赖或自行编译前端。
