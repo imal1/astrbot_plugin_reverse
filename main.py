@@ -38,7 +38,7 @@ class ReversePlugin(Star):
         if resp.role == "assistant" and not resp.tools_call_name:
             self.service.evaluation.complete(event, resp.completion_text)
 
-    @filter.permission_type(filter.PermissionType.ADMIN)
+    # execute 在同一事务中检查管理员范围，插件管理员无需 AstrBot 全局权限。
     @filter.command("reverse")
     async def reverse(self, event: AstrMessageEvent, args: GreedyStr):
         """管理场景与人格，支持 list、bind、unbind、status、reset、refresh。"""

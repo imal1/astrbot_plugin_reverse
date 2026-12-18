@@ -20,6 +20,30 @@ const state = {
   host_meta: { chat_models: [], base_personas: [], memory_sources: [source] },
   clear_summary: { personas: 0, bindings: 0, caches: 0, records: 0 },
 } as unknown as Snapshot
+test('管理员范围默认沿用 AstrBot，自定义名单同时用于指令和通知', async () => {
+  const bot = { platform: 'qq', platform_instance_id: 'one' }
+  const current = { ...state, host_meta: { ...state.host_meta, platforms: [bot] } }
+  const write = vi.fn(async (_, settings) => ({ ...current, settings }))
+  render(<SettingsPage state={current} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
+  const scope = screen.getByLabelText('管理员范围') as HTMLSelectElement
+  expect(scope.value).toBe('astrbot')
+  fireEvent.change(scope, { target: { value: 'custom' } })
+  fireEvent.click(screen.getByText('保存设置'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByText(/至少添加一位/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('账号 ID'), { target: { value: '42' } })
+  fireEvent.click(screen.getByText('添加管理员'))
+  fireEvent.click(screen.getByRole('switch', { name: '回复失败时私信管理员' }))
+  fireEvent.click(screen.getByText('保存设置'))
+  fireEvent.click(await screen.findByText('确认应用'))
+  await vi.waitFor(() => expect(write).toHaveBeenCalledWith('settings.update', expect.objectContaining({
+    admin_scope: 'custom', plugin_admins: [{ ...bot, user_id: '42' }], notify_admin_on_error: true,
+  })))
+  fireEvent.click(screen.getByLabelText('移除账号 42'))
+  fireEvent.click(screen.getByText('撤销本页修改'))
+  expect(screen.getByLabelText('移除账号 42')).toBeTruthy()
+})
+
 const mock = (data: object) => {
   const apiPost = vi.fn().mockResolvedValue({ ok: true, data })
   vi.stubGlobal('AstrBotPluginView', { ready: async () => {}, apiPost })

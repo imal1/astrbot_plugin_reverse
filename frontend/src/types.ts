@@ -96,6 +96,8 @@ export type MemorySource = Model & {
 export type Settings = {
   enabled: boolean
   command_enabled: boolean
+  admin_scope?: 'astrbot' | 'custom'
+  plugin_admins?: Member[]
   notify_admin_on_error?: boolean
   fusion_model_id: string | null
   eval_model_mode: 'decision' | 'custom_llm'

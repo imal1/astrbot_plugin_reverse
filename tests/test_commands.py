@@ -25,6 +25,46 @@ async def test_command_hints_are_actionable_and_private(api, call):
     assert "阿澈" not in await execute(api, group, "status")
 
 
+async def test_custom_admin_scope(api, call):
+    user = admin("42")
+    user.is_admin = lambda: False
+    entry = {"platform": "qq", "platform_instance_id": "qq1", "user_id": "42"}
+    assert not await execute(api, user, "list")
+    result = await call(
+        "settings.update", {"admin_scope": "custom", "plugin_admins": [entry]}
+    )
+    assert result["ok"], result
+    assert await execute(api, user, "list")
+    assert not await execute(api, admin(), "list")
+    other = admin("42")
+    other.get_platform_id = lambda: "qq2"
+    assert not await execute(api, other, "list")
+    assert not api.authorized("42")
+    await call("persona.create", {"name": "角色", "body": "测试"})
+    token = (await execute(api, user, "bind 角色")).split()[-1]
+    assert (await call("settings.update", {"admin_scope": "astrbot"}))["ok"]
+    assert not await execute(api, user, "confirm " + token)
+    assert await execute(api, admin(), "list")
+    assert not (await call())["data"]["bindings"]
+
+
+async def test_custom_admin_validation(call):
+    entry = {"platform": "qq", "platform_instance_id": "qq1", "user_id": "42"}
+    for entries in (
+        [],
+        None,
+        [entry, entry],
+        [dict(entry, user_id=" ")],
+        [dict(entry, user_id="bad:route")],
+        [dict(entry, platform="wrong")],
+    ):
+        result = await call(
+            "settings.update", {"admin_scope": "custom", "plugin_admins": entries}
+        )
+        assert not result["ok"] and result["error"]["field"] == "plugin_admins"
+    assert (await call())["data"]["settings"]["admin_scope"] == "astrbot"
+
+
 async def test_private_admin(api, call):
     p = (await call("persona.create", {"name": "只读名", "body": "不可见正文"}))[
         "data"

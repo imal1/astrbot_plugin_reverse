@@ -22,6 +22,8 @@ def initial_state():
         "settings": {
             "enabled": True,
             "command_enabled": True,
+            "admin_scope": "astrbot",
+            "plugin_admins": [],
             "notify_admin_on_error": False,
             "fusion_model_id": None,
             "eval_model_mode": "decision",
@@ -479,12 +481,14 @@ class Reverse:
         async def notify():
             if self.terminated or not hasattr(self.host, "notify_admins"):
                 return
-            if not self.store.read()["settings"].get("notify_admin_on_error", False):
+            settings = self.store.read()["settings"]
+            if not settings.get("notify_admin_on_error", False):
                 return
             await self.host.notify_admins(
                 scene["platform_instance_id"],
                 ADMIN_NOTICE,
                 getattr(event, "unified_msg_origin", None),
+                settings,
             )
 
         try:

@@ -58,7 +58,9 @@ class AstrHost:
             )
         )
 
-    async def notify_admins(self, platform_instance_id, message, umo):
+    async def notify_admins(self, platform_instance_id, message, umo, settings=None):
+        from .validation import plugin_admin_ids
+
         if (
             not isinstance(platform_instance_id, str)
             or not platform_instance_id
@@ -69,24 +71,28 @@ class AstrHost:
             or not umo
         ):
             return 0
-        recipients = self.admins(umo)
-        if not recipients:
+        manager = getattr(self.context, "platform_manager", None)
+        instances = getattr(manager, "platform_insts", None) or []
+        matches = [p for p in instances if p.meta().id == platform_instance_id]
+        if len(matches) != 1:
             return 0
+        platform = matches[0]
+        recipients = plugin_admin_ids(
+            settings or {}, platform.meta().name, platform_instance_id
+        )
+        if recipients is None:
+            recipients = self.admins(umo)
         send = getattr(self.context, "send_message", None)
         if not callable(send):
             return 0
         sent = 0
-        platform = None
         for admin_id in recipients:
             # 上一次投递等待期间宿主可能重载平台，只向同一个唯一实例投递。
             manager = getattr(self.context, "platform_manager", None)
             insts = getattr(manager, "platform_insts", None) or []
             matches = [p for p in insts if p.meta().id == platform_instance_id]
-            if len(matches) != 1 or (
-                platform is not None and matches[0] is not platform
-            ):
+            if len(matches) != 1 or matches[0] is not platform:
                 break
-            platform = matches[0]
             meta = platform.meta()
             if getattr(meta, "support_proactive_message", False) is not True:
                 break
