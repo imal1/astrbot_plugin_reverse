@@ -1,6 +1,6 @@
 name: astrbot_plugin_reverse
 author: imal1
-version: "1.1.0"
+version: "1.2.0"
 desc: 为不同的私聊和群聊设置角色，调整反差程度，或让角色随聊天逐渐改变。
 views:
   - name: reverse

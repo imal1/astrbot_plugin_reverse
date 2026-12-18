@@ -1,6 +1,6 @@
 <img src="logo.png" width="96" height="96" align="right" alt="反差 · 鲸鱼娘">
 
-# 反差 · Reverse 1.1.0
+# 反差 · Reverse 1.2.0
 
 为 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的不同私聊和群聊指定角色，分别设置回复语气和行为习惯。你可以直接使用写好的反差设定，也可以选择基础人格，调节反差程度或开启自动养成。同一份档案共享养成进度，各段对话保留原有的身份、关系和记忆权限。
 
