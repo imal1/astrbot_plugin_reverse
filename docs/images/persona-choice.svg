@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="174" viewBox="0 0 660 174" role="img" aria-labelledby="title description">
-  <title id="title">独立人格和反差养成怎么选</title>
-  <desc id="description">左侧是群聊选领队、私聊选朋友。右侧是同一位领队随互动从克制到关心、再到偏心的示例。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="222" viewBox="0 0 660 222" role="img" aria-labelledby="title description">
+  <title id="title">独立人格和反差人格怎么选</title>
+  <desc id="description">左侧是群聊选领队、私聊选朋友。右侧是同一位领队随互动从克制到关心、再到偏心，始终沿用原会话的同一份记忆。</desc>
   <style>
     text { font: 500 23px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; text-anchor: middle; fill: #263657 }
     .heading { font-size: 25px; font-weight: 700; fill: #29488e }
@@ -14,7 +14,7 @@
     <path id="arrow" d="M0 0h47m-9-8 9 8-9 8" fill="none" stroke="#5471bb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   </defs>
 
-  <rect x="1" y="1" width="311" height="172" rx="19" fill="#f2f5ff" stroke="#cbd6f5" stroke-width="2"/>
+  <rect x="1" y="1" width="311" height="220" rx="19" fill="#f2f5ff" stroke="#cbd6f5" stroke-width="2"/>
   <text class="heading" x="156" y="38">独立人格</text>
   <g fill="#dae5ff">
     <rect x="26" y="56" width="87" height="43" rx="12"/>
@@ -26,9 +26,11 @@
   <use href="#arrow" x="128" y="132"/>
   <text x="236" y="86">领队</text>
   <text x="236" y="141">朋友</text>
+  <path d="M25 168H288" stroke="#cbd6f5" stroke-width="2"/>
+  <text x="156" y="203">按会话选择人格</text>
 
-  <rect x="327" y="1" width="332" height="172" rx="19" fill="#ebf9f6" stroke="#b4e5dc" stroke-width="2"/>
-  <text class="heading green" x="493" y="38">反差养成</text>
+  <rect x="327" y="1" width="332" height="220" rx="19" fill="#ebf9f6" stroke="#b4e5dc" stroke-width="2"/>
+  <text class="heading green" x="493" y="38">反差人格</text>
   <path d="M390 109C434 109 447 102 493 90S553 66 596 66" fill="none" stroke="url(#growth)" stroke-width="5" stroke-linecap="round"/>
   <g fill="white" stroke-width="5">
     <circle cx="390" cy="109" r="8" stroke="#4f6ac6"/>
@@ -38,4 +40,10 @@
   <text x="390" y="148">克制</text>
   <text x="493" y="148">关心</text>
   <text class="green" x="596" y="148">偏心</text>
+  <path d="M350 168H636" stroke="#b4e5dc" stroke-width="2"/>
+  <g transform="translate(385 183)" fill="none" stroke="#096559" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M0 0Q8-2 14 3Q20-2 28 0V20Q20 18 14 23Q8 18 0 20Z"/>
+    <path d="M14 3V23"/>
+  </g>
+  <text class="heading green" x="519" y="203">沿用同一份记忆</text>
 </svg>

@@ -16,20 +16,20 @@
   <a href="#安装"><strong>安装插件</strong></a>　·　<a href="#试用反差人格">导入示例</a>　·　<a href="#从高冷到偏心">反差养成</a>　·　<a href="#管理员指令">管理员指令</a>　·　<a href="#费用与隐私">费用与隐私</a>
 </p>
 
-**反差（Reverse）** 让 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的同一个角色在不同对话里有不同的表现。群里是冷静的领队，私聊时却只对你偏心。你可以直接写好这份**反差人格**，也可以让它随着聊天慢慢显露出来。
+**反差（Reverse）** 是 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的场景人格插件。同一个角色，群里是冷静的领队，私聊时却只对你偏心。**切换反差人格，同一段对话仍沿用同一份记忆。**
 
 - **按对话选角色**　私聊按人绑定，群聊按整群绑定。同一个人从群聊转到私聊，可以遇见角色的另一面。
 - **先试聊，再上线**　在管理页切换六个档位，查看本次设定和原文。试聊不会写入正式记忆，也不会改变养成进度。
-- **共享进度，保留各自的记忆权限**　使用同一档案的对话共享养成结果。关系、聊天历史和记忆可见范围仍由原会话与相关插件管理。
+- **共享养成进度，保留记忆权限**　切换语气时不改人格 ID 和会话 ID。使用同一档案的对话共享养成进度，私聊记忆不会因此出现在群里。
 
 ![反差人格的群聊版和私聊版参考同一个基础人格，分别绑定群聊和私聊。](docs/images/roles.png)
 
 ### 有了独立人格，还需要反差吗？
 
-只想给不同会话指定人格，用 [AstrBot 自带的会话设置](https://docs.astrbot.app/use/custom-rules.html)就够了。想让**同一位领队越聊越偏心**，就开启反差养成，原人格 ID 和权限都不变。
+只想按会话选人格，用 [AstrBot 自带的会话设置](https://docs.astrbot.app/use/custom-rules.html)就够了。反差让同一个角色**越聊越偏心，依然记得你们的过去**。它还兼容记忆插件[「我会牢牢记住你」](https://github.com/menglimi/astrbot_plugin_memory_companion)，可用已授权的记忆辅助养成。
 
 <p align="center">
-  <img src="docs/images/persona-choice.svg" width="620" alt="用独立人格，群聊选领队，私聊选朋友。用反差养成，同一位领队从克制到关心，再到偏心。">
+  <img src="docs/images/persona-choice.svg" width="620" alt="独立人格按会话选择领队或朋友。反差人格让同一位领队从克制到偏心，沿用原会话的同一份记忆。">
 </p>
 
 ## 安装
