@@ -5,12 +5,12 @@ import { growthStatus, unhealthy } from './Overview'
 import type { Logs, LogEntry, Progress, Persona, Snapshot, Write } from './types'
 import { Cell, Modal, percent, points, range } from './ui'
 export type RecordsTab = 'progress' | 'diagnostics'
-const trends = { up: '上升', flat: '平稳', down: '下降' }
+const trends = { up: '渐强', flat: '持平', down: '回落' }
 export function Metrics({ value: g }: { value: Progress }) {
   const values = [percent(g.x), percent(g.h), percent(g.c), trends[g.trend]]
   return (
     <div className="stats">
-      {['反差程度', '习惯值', '习惯牢固度', '近期变化'].map((title, i) => (
+      {['反差值', '习惯值', '习惯有多牢', '近期走势'].map((title, i) => (
         <div className="od-stat infoBox" key={title}>
           <small>{title}</small>
           <b>{values[i]}</b>
@@ -28,7 +28,7 @@ function Chart({ records }: { records: LogEntry[] }) {
       <div className="legend od-row wrap">
         <span>
           <i className="key" />
-          反差程度 {percent(records[0].after.x)}
+          反差值 {percent(records[0].after.x)}
         </span>
         <span>
           <i className="key habit" />
@@ -39,9 +39,9 @@ function Chart({ records }: { records: LogEntry[] }) {
         className="plot graph"
         viewBox="0 0 600 208"
         role="img"
-        aria-label="按记录先后排列的反差程度和习惯值"
+        aria-label="反差和习惯值随记录变化的曲线"
       >
-        <title>蓝实线表示反差程度，绿虚线表示习惯值</title>
+        <title>蓝色实线看反差，绿色虚线看习惯</title>
         {[0, 25, 50, 75, 100].map((v) => (
           <g key={v}>
             <text x="0" y={y(v) + 5}>
@@ -68,9 +68,9 @@ function Chart({ records }: { records: LogEntry[] }) {
                 strokeWidth="2"
               >
                 <title>
-                  {new Date(r.timestamp).toLocaleString()} · 反差 {percent(r.after.x)} · 习惯{' '}
+                  {new Date(r.timestamp).toLocaleString()} · 当时的反差 {percent(r.after.x)} · 当时的习惯值{' '}
                   {percent(r.after.h)}
-                  {r.count && ' · 时间演变 ' + r.count + ' 次'}
+                  {r.count && ' · 自然变化 ' + r.count + ' 次'}
                 </title>
               </circle>
             ))}
@@ -112,17 +112,17 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
     <>
       <section className="card">
         <div className="bar">
-          <h2>{compact ? '最近 14 条变化' : '共同进度曲线'}</h2>
-          {!!data?.records.length && !busy && !error && <small>按时间从早到晚</small>}
+          <h2>{compact ? '最近 14 次变化' : '反差与习惯'}</h2>
+          {!!data?.records.length && !busy && !error && <small>最新一笔在最右边</small>}
         </div>
         <div className="pad od-stack g16">
           {!compact && (
             <div className="adminLine">
               {(['source', 'event_type', 'direction', 'limit'] as const).map((k, i) => (
                 <label className="field" key={k}>
-                  {['来源场景', '事件类型', '变化方向', '最近条数'][i]}
+                  {['来自哪里', '发生了什么', '反差走向', '显示条数'][i]}
                   <select
-                    aria-label={['来源场景', '事件类型', '变化方向', '最近条数'][i]}
+                    aria-label={['来自哪里', '发生了什么', '反差走向', '显示条数'][i]}
                     value={filters[k]}
                     onChange={(e) =>
                       setFilters({
@@ -131,7 +131,7 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                       })
                     }
                   >
-                    {k !== 'limit' && <option value="">全部</option>}
+                    {k !== 'limit' && <option value="">不限</option>}
                     {(k === 'source'
                       ? data?.sources
                       : k === 'event_type'
@@ -144,7 +144,7 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                         {k === 'direction'
                           ? trends[v as Progress['trend']]
                           : k === 'limit'
-                            ? '最近 ' + v + ' 条'
+                            ? '最新 ' + v + ' 条'
                             : v}
                       </option>
                     ))}
@@ -152,49 +152,49 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                 </label>
               ))}
               <button className="quiet" onClick={() => setFilters({ ...initial })}>
-                清空筛选
+                重置筛选
               </button>
             </div>
           )}
           {busy ? (
-            <p role="status">正在加载记录…</p>
+            <p role="status">正在读取养成日记…</p>
           ) : error ? (
             <div role="alert">
               {error}
               <button className="link" onClick={() => setFilters({ ...filters })}>
-                重试
+                再试一次
               </button>
             </div>
           ) : data?.records.length ? (
             <Chart records={data.records} />
           ) : (
-            <div className="empty">{filters.direction || filters.event_type || filters.source ? '没有符合条件的记录，试试清空筛选。' : '还没有养成记录。互动评估或手动调整后，变化会显示在这里。'}</div>
+            <div className="empty">{filters.direction || filters.event_type || filters.source ? '没有匹配的日记。点「重置筛选」看看其他变化。' : '还没记下第一笔。等一次聊天评估结束，或手动保存一个档位，再来看看。'}</div>
           )}
         </div>
       </section>
       {!compact && !busy && !error && !!data?.records.length && (
         <section className="card assessments">
           <div className="bar">
-            <h2>变化明细</h2>
-            <small>最新在前 · {data.records.length} 条</small>
+            <h2>每一笔变化</h2>
+            <small>从最近一次看起 · {data.records.length} 条</small>
           </div>
           <div className="rows">
             <div className="dataGrid tableHead">
-              <span>时间与来源</span>
-              <span>事件与对象</span>
-              <span>方向与强度</span>
-              <span>实际变化</span>
-              <span>原因与保护</span>
+              <span>何时何地</span>
+              <span>事件与当事人</span>
+              <span>走向与幅度</span>
+              <span>前后对照</span>
+              <span>变化缘由</span>
             </div>
             {data.records.map((r, i) => (
               <div key={i} className="dataGrid">
-                <Cell label="时间与来源">
-                  {r.start_timestamp != null && new Date(r.start_timestamp).toLocaleString() + ' 至 '}
+                <Cell label="何时何地">
+                  {r.start_timestamp != null && new Date(r.start_timestamp).toLocaleString() + ' 到 '}
                   {new Date(r.timestamp).toLocaleString()}
                   <br />
                   {r.source}
                 </Cell>
-                <Cell label="事件与对象">
+                <Cell label="事件与当事人">
                   <span>
                     {r.event_type}
                     {r.count && ' · ' + r.count + ' 次'}
@@ -202,23 +202,23 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                   <br />
                   {r.target}
                 </Cell>
-                <Cell label="方向与强度">
-                  {trends[r.direction as Progress['trend']]}{r.event_type === '互动评估' && ` · 强度 ${r.strength}`}
+                <Cell label="走向与幅度">
+                  {trends[r.direction as Progress['trend']]}{r.event_type === '互动评估' && ` · 影响强度 ${r.strength}`}
                   <br />
                   <span>
-                    实际 {points(r.delta) > 0 ? '+' : ''}
+                    实际变动 {points(r.delta) > 0 ? '+' : ''}
                     {points(r.delta)} 个百分点
                   </span>
                 </Cell>
-                <Cell label="实际变化">
-                  反差 {percent(r.before.x)} → {percent(r.after.x)}
+                <Cell label="前后对照">
+                  反差值 {percent(r.before.x)} → {percent(r.after.x)}
                   <br />
-                  习惯 {percent(r.before.h)} → {percent(r.after.h)}
+                  习惯值 {percent(r.before.h)} → {percent(r.after.h)}
                 </Cell>
-                <Cell label="原因与保护">
+                <Cell label="变化缘由">
                   <p>{r.reason}</p>
                   <small>
-                    阈值 {percent(r.threshold)} · {r.completion_active ? '保护中' : '未保护'}
+                    调教目标 {percent(r.threshold)} · {r.completion_active ? '不再回落' : '未锁定'}
                   </small>
                 </Cell>
               </div>
@@ -237,11 +237,11 @@ function missingModel(state: Snapshot) {
     (s.eval_model_mode === 'custom_llm' && !s.eval_model_id)
 }
 export function serviceStatusOf(state: Snapshot) {
-  if (!state.settings.enabled) return '插件已停用' as const
+  if (!state.settings.enabled) return '已暂停反差' as const
   if (state.diagnostics.some((d) => d.status === 'error') || state.personas.some(unhealthy))
-    return '运行异常' as const
-  if (!(state.host_meta.chat_models?.length) || missingModel(state)) return '待配置' as const
-  return '服务正常' as const
+    return '有异常' as const
+  if (!(state.host_meta.chat_models?.length) || missingModel(state)) return '需配置模型' as const
+  return '运行正常' as const
 }
 
 export function RecordsPage({
@@ -270,19 +270,19 @@ export function RecordsPage({
   const paused = state.personas.filter((p) => p.growth.paused_reason)
   const healthy = !state.diagnostics.length && models.length > 0 && !paused.length && !hasIssue && !missingModel(state)
   const titles = {
-    'fusion.clear': '清除全部融合缓存？',
-    'fusion.rebuild': '重新融合全部人格？',
+    'fusion.clear': '删除所有合成缓存？',
+    'fusion.rebuild': '为全部档案重新合成？',
   }
   return (
     <div className="adminStack">
       <header className="hero">
         <div className="grow">
-          <h1>运行记录</h1>
+          <h1>养成日记</h1>
           {tab === 'progress' && persona && <p className="sub">{range(state.bindings, persona.id)}</p>}
         </div>
         {tab === 'progress' && persona && (
           <label className="field">
-            反差人格
+            选择档案
             <select value={persona.id} onChange={(e) => selectPersona(e.target.value)}>
               {state.personas.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -293,7 +293,7 @@ export function RecordsPage({
           </label>
         )}
       </header>
-      <div className="segTabs" role="tablist" aria-label="运行记录视图">
+      <div className="segTabs" role="tablist" aria-label="日记和运行状态">
         <button
           type="button"
           role="tab"
@@ -301,7 +301,7 @@ export function RecordsPage({
           className={tab === 'progress' ? 'active' : ''}
           onClick={() => setTab('progress')}
         >
-          养成记录
+          每次变化
         </button>
         <button
           type="button"
@@ -310,22 +310,22 @@ export function RecordsPage({
           className={tab === 'diagnostics' ? 'active' : ''}
           onClick={() => setTab('diagnostics')}
         >
-          运行诊断
+          运行检查
           {hasIssue ? (
             <i className="dot red" aria-hidden="true" />
-          ) : serviceStatus === '待配置' ? (
+          ) : serviceStatus === '需配置模型' ? (
             <i className="dot amber" aria-hidden="true" />
           ) : null}
         </button>
       </div>
       {tab === 'progress' ? (
-        <div className="adminStack" role="tabpanel" aria-label="养成记录">
+        <div className="adminStack" role="tabpanel" aria-label="每次变化">
           {!persona ? (
             <section className="card empty">
-              <h3>还没有反差人格</h3>
-              <p className="sub">新建反差人格后即可在此查看养成进度、曲线与变化明细。</p>
+              <h3>还没有能写进日记的角色</h3>
+              <p className="sub">先建一份档案。等角色有了变化，再来看看是哪次聊天起了作用。</p>
               <button className="primary" onClick={() => open('')}>
-                新建反差人格
+                新建角色档案
               </button>
             </section>
           ) : (
@@ -333,8 +333,8 @@ export function RecordsPage({
               <section className="card">
                 <div className="bar">
                   <h2>
-                    共同进度 ·{' '}
-                    {persona.base_persona_id ? stages[stageOf(persona.growth.x)][0] : '独立人格'}
+                    现在走到了 ·{' '}
+                    {persona.base_persona_id ? stages[stageOf(persona.growth.x)][0] : '只用私下设定'}
                   </h2>
                   <span className="tag">{growthStatus(persona, state.settings.enabled)}</span>
                   {persona.base_persona_id && persona.growth.completion_active && <span className="tag">调教完成</span>}
@@ -342,7 +342,7 @@ export function RecordsPage({
                 <div className="pad od-stack g16">
                   <Metrics value={persona.growth} />
                   <small>
-                    一时心动能改变反差程度。等这股劲过去，表现会慢慢靠近习惯值。习惯越牢，越难改回来。
+                    她今天敢说“别来接我”，下周还敢吗？实线是当下的反差，虚线是慢慢养成的习惯。
                   </small>
                   {persona.growth.paused_reason && (
                     <div className="notice alert">{persona.growth.paused_reason}</div>
@@ -354,45 +354,45 @@ export function RecordsPage({
           )}
         </div>
       ) : (
-        <div className="adminStack" role="tabpanel" aria-label="运行诊断">
+        <div className="adminStack" role="tabpanel" aria-label="运行检查">
           <section className="card">
             <div className="bar">
-              <h2>运行诊断</h2>
-              <span className={'tag ' + (serviceStatus === '服务正常' ? 'ok' : 'amber')}>
+              <h2>运行检查</h2>
+              <span className={'tag ' + (serviceStatus === '运行正常' ? 'ok' : 'amber')}>
                 {serviceStatus}
               </span>
             </div>
             <div className="pad od-stack g16">
               <p>
-                {state.settings.enabled ? '反差已启用' : '反差已停用'} ·{' '}
-                {state.host_meta.platforms?.length ?? 0} 个平台实例 · {models.length} 个聊天模型 ·{' '}
-                {decisionModels.length} 个决策模型
+                {state.settings.enabled ? '反差已开启' : '反差暂停中'} ·{' '}
+                {state.host_meta.platforms?.length ?? 0} 个机器人 · {models.length} 个聊天模型可选 ·{' '}
+                {decisionModels.length} 个决策模型可选
               </p>
               {state.diagnostics.map((d, i) => (
                 <div className={d.status === 'error' ? 'notice alert' : 'infoBox'} key={i}>
                   {d.message}
                 </div>
               ))}
-              {missingModel(state) && <p className="notice alert">所选模型已不可用，请到「插件设置」重新选择。</p>}
+              {missingModel(state) && <p className="notice alert">有模型找不到了。请在「全局设置」换一个可用的模型。</p>}
               {!models.length && (
-                <p className="notice alert">未检测到聊天模型，请在 AstrBot 配置后刷新。</p>
+                <p className="notice alert">还没有聊天模型。请在 AstrBot 添加，再点顶部的「重新载入」。</p>
               )}
               {paused.map((p) => (
                 <p key={p.id} className="notice alert">
                   {p.name} · {p.growth.paused_reason}
                 </p>
               ))}
-              {healthy && state.settings.enabled && <small>没有需要处理的问题。</small>}
+              {healthy && state.settings.enabled && <small>最近没有异常记录。</small>}
             </div>
           </section>
           <section className="card">
             <div className="bar">
-              <h2>融合缓存</h2>
+              <h2>已合成的设定</h2>
               <button className="btn" disabled={!state.personas.some(p => p.base_persona_id)} onClick={() => select('fusion.rebuild')}>
-                全部重新融合
+                重新合成全部
               </button>
               <button className="btn" disabled={!state.personas.length} onClick={() => select('fusion.clear')}>
-                清除全部缓存
+                清空合成缓存
               </button>
             </div>
             <div className="rows">
@@ -402,7 +402,7 @@ export function RecordsPage({
                   <Cache persona={p} write={write} />
                 </div>
               ))}
-              {!state.personas.length && <div className="empty">暂无反差人格</div>}
+              {!state.personas.length && <div className="empty">还没有建档</div>}
             </div>
           </section>
         </div>
@@ -410,14 +410,14 @@ export function RecordsPage({
       {op && (
         <Modal
           title={titles[op]}
-          label="确认"
+          label={op === 'fusion.clear' ? '清空合成缓存' : '重新合成全部'}
           close={() => select('')}
           confirm={async () => {
             await write(op, {})
             select('')
           }}
         >
-          <p>处理全部 {state.personas.length} 份已保存人格，不改变场景绑定或养成进度。</p>
+          <p>这次会处理全部 {state.personas.length} 份档案的合成缓存。对话绑定和养成进度不变。</p>
         </Modal>
       )}
     </div>
