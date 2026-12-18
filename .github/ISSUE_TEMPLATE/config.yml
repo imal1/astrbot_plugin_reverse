@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用答疑和经验分享
+    url: https://github.com/imal1/astrbot_plugin_reverse/discussions
+    about: 在 Discussions 中交流设置方法，分享脱敏后的角色示例。
+  - name: 私密报告安全问题
+    url: https://github.com/imal1/astrbot_plugin_reverse/security/advisories/new
+    about: 发现权限绕过、记忆泄露等问题时，请仅向维护者披露。
