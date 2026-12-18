@@ -7,9 +7,10 @@ export function Modal({
   close,
   children,
   confirm,
-  label = '确认',
+  label = '确定',
   danger = false,
   drawer = false,
+  disabled = false,
 }: {
   title: string
   close: () => void
@@ -18,6 +19,7 @@ export function Modal({
   label?: string
   danger?: boolean
   drawer?: boolean
+  disabled?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     [busy, setBusy] = useState(false),
@@ -32,7 +34,7 @@ export function Modal({
     }
   }, [])
   async function submit() {
-    if (!confirm || busy) return
+    if (!confirm || busy || disabled) return
     setBusy(true)
     setError('')
     try {
@@ -55,7 +57,7 @@ export function Modal({
     >
       <div className="bar">
         <h2>{title}</h2>
-        <button aria-label="关闭" className="ic end" disabled={busy} onClick={close}>
+        <button aria-label="关闭窗口" className="ic end" disabled={busy} onClick={close}>
           <X />
         </button>
       </div>
@@ -70,7 +72,7 @@ export function Modal({
           <button className="btn" disabled={busy} onClick={close}>
             取消
           </button>
-          <button className={danger ? 'btn danger' : 'primary'} disabled={busy} onClick={submit}>
+          <button className={danger ? 'btn danger' : 'primary'} disabled={busy || disabled} onClick={submit}>
             {busy ? '提交中…' : label}
           </button>
         </div>
@@ -91,15 +93,18 @@ export const points = (value: number) => Number(value.toFixed(2))
 export const percent = (value?: number | null) => (value == null ? '—' : points(value) + '%')
 export const kindName = { private: '私聊', group: '群聊' }
 export const scopeName = {
-  target: '具体对象',
-  platform: '指定平台',
-  all: '全平台',
-  native: 'AstrBot 原生设置',
+  target: '单独绑定',
+  platform: '各平台的默认角色',
+  all: '全部平台',
+  native: 'AstrBot 原人格',
 }
 export function range(bindings: Binding[], id: string) {
   const rows = bindings.filter((b) => b.persona_id === id)
-  const n = rows.filter((b) => b.scope === 'target').length
-  return rows.length ? n + ' 个对象 · ' + (rows.length - n) + ' 条规则' : '未绑定'
+  const targets = rows.filter((b) => b.scope === 'target')
+  const groups = targets.filter((b) => b.chat_type === 'group').length
+  const chats = targets.length - groups
+  const defaults = rows.length - targets.length
+  return [chats && `${chats} 段私聊`, groups && `${groups} 个群`, defaults && `${defaults} 条默认规则`].filter(Boolean).join('、') || '未绑定'
 }
 export function ImpactList({
   impact,
@@ -109,32 +114,28 @@ export function ImpactList({
   personas: { id: string; name: string }[]
 }) {
   const name = (id: string | null) =>
-    id ? (personas.find((p) => p.id === id)?.name ?? '人格已变化，请刷新') : scopeName.native
+    id ? (personas.find((p) => p.id === id)?.name ?? '档案已有更新，请刷新') : scopeName.native
   return (
     <>
-      <b>
-        {impact.targets} 个具体绑定 · {impact.rules} 条批量规则
-      </b>
+      <b>{[impact.targets && `${impact.targets} 条单独绑定`, impact.rules && `${impact.rules} 条默认规则`].filter(Boolean).join('、') || '这份档案还没用在任何对话里'}</b>
       {!!impact.bulk_rules?.length && (
         <div className="ruleList">
           {impact.bulk_rules.map((rule, i) => (
             <div key={i}>
-              {rule.scope === 'all' ? scopeName.all : rule.platform} · {kindName[rule.chat_type]} →
-              默认使用 {name(rule.after)}
+              {rule.scope === 'all' ? scopeName.all : rule.platform} · {kindName[rule.chat_type]} → 之后用 {name(rule.after)}
             </div>
           ))}
         </div>
       )}
-      <small>已知场景 {impact.scenes.length} 个，不含未来新增对象。</small>
-      <div className="ruleList">
+        {impact.rules > 0 && <small>下方只显示已知对话。以后新开的对话也会按默认规则选角色。</small>}
+      {impact.scenes.length > 0 && <div className="ruleList">
         {impact.scenes.map((s, i) => (
           <div key={i}>
-            {s.platform} / {s.platform_instance_id} · {kindName[s.chat_type]} {s.target_id}
-            <br />
-            {name(s.before)} → {name(s.after)} · {s.changed ? '切换' : '保留'}
+            <small>{s.platform} / {s.platform_instance_id} · {kindName[s.chat_type]} {s.target_id}</small>
+            <div>{s.changed ? `${name(s.before)} → ${name(s.after)}` : `仍用${name(s.after)}`}</div>
           </div>
         ))}
-      </div>
+      </div>}
     </>
   )
 }

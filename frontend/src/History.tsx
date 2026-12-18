@@ -5,10 +5,10 @@ import { Metrics } from './Records'
 import type { Snapshot, Draft, Write, Progress } from './types'
 export const sourceStatus = {
   not_installed: '未安装',
-  api_unavailable: '接口不可用',
-  permission_denied: '权限不足',
+  api_unavailable: '连接失败',
+  permission_denied: '尚未授权',
   daily_only: '仅支持日常评估',
-  available: '可用',
+  available: '读取权限已开通',
 }
 type Suggestion = { suggestion_id: string; progress: Progress; completion_active: boolean }
 export function HistoryInit({
@@ -34,7 +34,7 @@ export function HistoryInit({
   const params = { draft, source_id: source?.id, scope_id: scope, guide }
   async function assess() {
     if (!validate()) return
-    if (!range || count(guide) > 2000) return setError('请选择授权范围，引导限 2,000 字。')
+    if (!range || count(guide) > 2000) return setError('请选择获准读取的范围。补充说明最多 2,000 字。')
     setLoading(true)
     setError('')
     try {
@@ -49,19 +49,19 @@ export function HistoryInit({
     state.settings.memory_linkage_enabled && source?.status === 'available' && !!source.scopes?.length
   return (
     <fieldset disabled={loading} className="od-stack g16">
-      <small>只读评估本次授权的历史，确认后同一人格未来的绑定场景共享建议进度。</small>
+      <small>系统将根据你授权的历史记忆估算初始进度。确认后才会建档，使用这份档案的对话将共享进度。</small>
       {!enabled ? (
         <div className="notice alert">
-          {source ? source.name + ' · ' + sourceStatus[source.status] : '未选择可用来源'}
-          。请在设置中开启记忆联动并检查历史授权范围，或取消勾选后普通创建。
+          {source ? source.name + ' · ' + sourceStatus[source.status] : '没有可用的历史记忆'}
+          。可取消勾选，直接建档。若要使用历史记忆，请到「全局设置」开启「评估时参考记忆」并检查授权。
         </div>
       ) : (
         <>
-          <b>来源 · {source.name}</b>
+          <b>记忆来源 · {source.name}</b>
           <label className="field">
-            授权范围
-            <select aria-label="授权范围" value={scope} onChange={(e) => setScope(e.target.value)}>
-              <option value="">请选择本次可读范围</option>
+            本次读取范围
+            <select aria-label="本次读取范围" value={scope} onChange={(e) => setScope(e.target.value)}>
+              <option value="">选择可读取的记忆范围</option>
               {source.scopes!.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -70,7 +70,7 @@ export function HistoryInit({
             </select>
           </label>
           <label className="field">
-            评估引导（可选）
+            补充评估条件（选填）
             <textarea value={guide} onChange={(e) => setGuide(e.target.value)} />
           </label>
           {error && (
@@ -79,19 +79,19 @@ export function HistoryInit({
             </span>
           )}
           <button className="primary" onClick={assess}>
-            评估并预览
+            预览初始进度
           </button>
         </>
       )}
       {loading && (
-        <Modal title="正在评估" close={() => {}}>
-          正在核对授权并评估历史…
+        <Modal title="正在估算初始进度" close={() => {}}>
+          正在检查权限并根据已授权的记忆估算进度…
         </Modal>
       )}
       {result && (
         <Modal
-          title="确认历史建议"
-          label="应用建议并创建"
+          title="确认初始进度"
+          label="按此进度创建档案"
           close={() => setResult(undefined)}
           confirm={async () => {
             const s = await write('memory.history_init_confirm', {
@@ -106,8 +106,7 @@ export function HistoryInit({
           </b>
           <Metrics value={result.progress} />
           <p>
-            完成保护{result.completion_active ? '将生效' : '未达成'}
-            。按建议的四项数值创建，不同步手动档位。初始不绑定，未来所有绑定共享该进度。
+            {result.completion_active && '习惯值已达标，建档后将启用达标保护。'}确认后按以上数值建档。绑定对话后，角色才会使用这些设定。
           </p>
         </Modal>
       )}

@@ -30,50 +30,44 @@ const snapshot = {
   clear_summary: { personas: 0, bindings: 0, records: 0, caches: 0 },
 }
 
-test('使用指南抽屉默认跟随当前所在大 Tab，并支持目录切换全部文档与术语速查', async () => {
+test('使用指南抽屉默认跟随当前页面，并支持目录切换全部文档与术语速查', async () => {
   const apiPost = vi.fn().mockResolvedValue({ ok: true, data: snapshot })
   vi.stubGlobal('AstrBotPluginView', { apiPost, ready: async () => {} })
   vi.stubGlobal('scrollTo', vi.fn())
   render(<App />)
 
-  await screen.findByRole('button', { name: '插件设置' })
+  await screen.findByRole('button', { name: '全局设置' })
 
-  // 切换到「场景绑定」后点开使用指南，自动定位到场景绑定指南
-  fireEvent.click(screen.getByRole('button', { name: '场景绑定' }))
+  // 切换到「对话绑定」后点开使用指南，自动定位到对话绑定指南
+  fireEvent.click(screen.getByRole('button', { name: '对话绑定' }))
   fireEvent.click(screen.getByRole('button', { name: '使用指南' }))
 
   const drawer = document.querySelector('#trialDrawer') as HTMLElement
   expect(drawer).toBeTruthy()
-  expect(within(drawer).getByRole('heading', { name: '场景绑定与生效优先级' })).toBeTruthy()
-  const nav = within(drawer).getByRole('navigation', { name: '使用指南目录' })
-  const activeBindingsBtn = within(nav).getByRole('button', { name: /场景绑定/ })
+  expect(within(drawer).getByRole('heading', { name: '为私聊和群聊指定角色' })).toBeTruthy()
+  const nav = within(drawer).getByRole('navigation', { name: '指南目录' })
+  const activeBindingsBtn = within(nav).getByRole('button', { name: /对话绑定/ })
   expect(activeBindingsBtn.getAttribute('aria-current')).toBe('page')
-  expect(activeBindingsBtn.textContent).toContain('当前页')
+  expect(activeBindingsBtn.textContent).toContain('本页')
 
-  // 目录切换到「插件设置」
-  fireEvent.click(within(nav).getByRole('button', { name: '插件设置' }))
-  expect(within(drawer).getByRole('heading', { name: '插件全局设置与安全开关' })).toBeTruthy()
-  expect(within(drawer).getAllByText(/发送报错给管理员/).length).toBeGreaterThan(0)
+  // 目录切换到「全局设置」
+  fireEvent.click(within(nav).getByRole('button', { name: '全局设置' }))
+  expect(within(drawer).getByRole('heading', { name: '试聊、合成和评估分别用什么模型？' })).toBeTruthy()
+  expect(within(drawer).getByText(/回复失败时私信管理员/)).toBeTruthy()
+  fireEvent.click(within(nav).getByRole('button', { name: '反差养成' }))
+  expect(within(drawer).getByText(/记忆权限仍由原来的记忆插件决定/)).toBeTruthy()
+  fireEvent.click(within(nav).getByRole('button', { name: '角色档案' }))
+  expect(within(drawer).getByText(/只带档位，不带精确数值/)).toBeTruthy()
+  fireEvent.click(within(nav).getByRole('button', { name: '快速入门' }))
+  expect(within(drawer).getByRole('heading', { name: '如何使用反差？' })).toBeTruthy()
+  expect(within(drawer).getByText(/微弱反差、较弱反差、中等反差、较强反差、强烈反差、完全反差/)).toBeTruthy()
+  expect(within(drawer).getByText('达标保护中')).toBeTruthy()
+  expect(within(drawer).getByText('参与成员')).toBeTruthy()
 
-  // 目录切换到「养成配置」与「反差人格」
-  fireEvent.click(within(nav).getByRole('button', { name: '养成配置' }))
-  expect(within(drawer).getByRole('heading', { name: '反差养成配置' })).toBeTruthy()
-  expect(within(drawer).getByText(/记忆身份不变，记忆的读写权限和跨场景可见性由原记忆插件决定/)).toBeTruthy()
-  fireEvent.click(within(nav).getByRole('button', { name: '反差人格' }))
-  expect(within(drawer).getByRole('heading', { name: '反差人格管理' })).toBeTruthy()
-  expect(within(drawer).getByText(/当前反差程度对应的代表档位/)).toBeTruthy()
-
-  // 目录切换到「快速上手与术语速查」
-  fireEvent.click(within(nav).getByRole('button', { name: '快速上手与术语速查' }))
-  expect(within(drawer).getByRole('heading', { name: '快速上手与术语速查' })).toBeTruthy()
-  expect(within(drawer).getByText(/若隐若现、初露端倪、半遮半掩、渐露本性、原形毕露、彻底反差/)).toBeTruthy()
-  expect(within(drawer).getByText('3 步快速上手')).toBeTruthy()
-  expect(within(drawer).getByText('调教完成')).toBeTruthy()
-
-  // 关闭后切到「运行记录」再点开，自动定位到运行记录指南
-  fireEvent.click(within(drawer).getByRole('button', { name: '关闭' }))
-  fireEvent.click(screen.getByRole('button', { name: '运行记录' }))
+  // 关闭后切到「养成记录」再点开，自动定位到养成记录指南
+  fireEvent.click(within(drawer).getByRole('button', { name: '关闭窗口' }))
+  fireEvent.click(screen.getByRole('button', { name: '养成记录' }))
   fireEvent.click(screen.getByRole('button', { name: '使用指南' }))
   const reopened = document.querySelector('#trialDrawer') as HTMLElement
-  expect(within(reopened).getByRole('heading', { name: '运行记录与运行诊断' })).toBeTruthy()
+  expect(within(reopened).getByRole('heading', { name: '查看养成记录和运行状态' })).toBeTruthy()
 })

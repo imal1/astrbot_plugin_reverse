@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronLeft, MessageSquare, Save } from 'lucide-react'
+import { MessageSquare, Save } from 'lucide-react'
 import { Modal, count } from './ui'
 import { HistoryInit } from './History'
 import { More } from './Sharing'
@@ -11,6 +11,7 @@ import type { Draft, Persona, Snapshot, Write, Stage, Impact } from './types'
 
 type Props = {
   growth?: () => void
+  bind?: () => void
   sync?: (id: string, baseId: string | null, requireBase?: boolean) => Promise<Persona>
   removed?: () => void
   persona?: Persona
@@ -18,7 +19,6 @@ type Props = {
   scope?: string
   write?: Write
   dirty?: (v: boolean) => void
-  back?: () => void
   saved?: (id: string) => void
 }
 function config(p?: Persona): Draft {
@@ -35,13 +35,13 @@ function config(p?: Persona): Draft {
 function differences(current: Draft, draft: Draft) {
   function fields(d: Draft) {
     return {
-      人格名称: d.name,
-      反差人格正文: d.body,
+      档案名: d.name,
+      反差设定: d.body,
       固定设定: d.fixed_settings,
-      基础人格: d.base_persona_id ?? '独立使用',
-      示例来源: modes[d.example_mode],
-      示例档位: stages[d.example_stage][0],
-      对话示例: d.examples.map((pair) => '用户　' + pair.user + '\n助手　' + pair.assistant).join('\n'),
+      基础人格: d.base_persona_id ?? '不使用基础人格',
+      对话示例来源: modes[d.example_mode],
+      示例反差档位: stages[d.example_stage][0],
+      对话示例: d.examples.map((pair) => '对方　' + pair.user + '\n角色　' + pair.assistant).join('\n'),
     }
   }
   const latest = fields(current),
@@ -51,9 +51,9 @@ function differences(current: Draft, draft: Draft) {
       <div key={key} className="raw">
         <b>{key}</b>
         <br />
-        最新配置　{latest[key] || '未填写'}
+        已保存的版本　{latest[key] || '留空'}
         <br />
-        本地草稿　{local[key] || '未填写'}
+        当前草稿　{local[key] || '留空'}
       </div>
     ),
   )
@@ -64,7 +64,7 @@ export function Editor({
   scope = '未绑定',
   write,
   dirty,
-  back,
+  bind,
   saved,
   removed,
   growth,
@@ -79,7 +79,8 @@ export function Editor({
     [changed, setChanged] = useState(false),
     [preview, setPreview] = useState(false),
     [confirm, setConfirm] = useState(false),
-    [error, setError] = useState('')
+    [error, setError] = useState(''),
+    [invalidField, setInvalidField] = useState('')
   const [stage, selectStage] = useState<Stage>(),
     [impact, setImpact] = useState<Impact>(),
     [loading, setLoading] = useState(false)
@@ -112,22 +113,26 @@ export function Editor({
     setChanged(true)
     dirty?.(true)
     setError('')
+    setInvalidField('')
   }
   function invalid(field: string, message: string) {
+    setInvalidField(field)
     setError(message)
-    document.getElementById(field)?.focus()
+    const input = document.getElementById(field)
+    input?.focus()
+    input?.scrollIntoView({block: 'center'})
     return false
   }
   function validate(trial = false) {
-    if ((!trial && !draft.name.trim()) || count(draft.name.trim()) > 24)
-      return invalid('name', '人格名称必填，最多 24 字。')
-    if (!draft.body.trim() || count(draft.body.trim()) > 2000)
-      return invalid('body', '反差人格正文必填，最多 2,000 字。')
-    if (count(draft.fixed_settings) > 2000) return invalid('fixed', '固定设定最多 2,000 字。')
+    if (!trial && !draft.name.trim()) return invalid('name', '先给这份档案起个名字。')
+    if (count(draft.name.trim()) > 24) return invalid('name', '档案名最多 24 字，请缩短一点。')
+    if (!draft.body.trim()) return invalid('body', '请在「反差设定」中填写角色的说话方式或行为特点。')
+    if (count(draft.body.trim()) > 2000) return invalid('body', '「反差设定」最多 2,000 字。')
+    if (count(draft.fixed_settings) > 2000) return invalid('fixed', '「固定设定」最多 2,000 字。')
     for (const [i, pair] of draft.examples.entries())
       for (const k of ['user', 'assistant'] as const)
-        if (!pair[k].trim()) return invalid(k + i, '请补全第 ' + (i + 1) + ' 对问答。')
-    if (pairCount(draft) > 2000) return invalid('user0', '问答内容合计最多 2,000 字。')
+        if (!pair[k].trim()) return invalid(k + i, '请补全第 ' + (i + 1) + ' 组对话示例的问答。')
+    if (pairCount(draft) > 2000) return invalid('user0', '对话示例的问答合计最多 2,000 字。')
     setError('')
     return true
   }
@@ -149,7 +154,7 @@ export function Editor({
   }
   async function submit() {
     if (!write) return
-    if (updated && !checked) throw new Error('请先核对最新配置。')
+    if (updated && !checked) throw new Error('请先核对两版内容，勾选确认后再保存。')
     let result: Snapshot
     try {
       result = await write(
@@ -167,25 +172,13 @@ export function Editor({
   }
   return (
     <>
-      <div className="backlist">
-        <button className="link" onClick={back}>
-          <ChevronLeft />
-          反差人格
-        </button>
-      </div>
-      <header className="hero">
+      <header className="hero editorHead">
         <div className="grow">
-          <h1>{draft.name || '新建反差人格'}</h1>
+          <h1>{p?.name || '新建角色档案'}</h1>
           <div className="info">
-            <span className={changed || !p ? 'tag amber' : 'tag ok'}>
-              {changed || !p ? '草稿未保存' : '已保存'}
-            </span>
-            <span>{scope}</span>
-            {p && growth && (
-              <button className="link" onClick={growth}>
-                反差养成 · {p.growth.enabled ? '已开启' : '未开启'}
-              </button>
-            )}
+            {changed && <span className="pending">尚未保存</span>}
+            {p && bind && <button className="link" onClick={bind}>{scope === '未绑定' ? '绑定私聊或群聊' : scope}</button>}
+            {p && growth && <button className="link" onClick={growth}>设置养成</button>}
           </div>
         </div>
         <div className="actions od-row">
@@ -201,18 +194,18 @@ export function Editor({
           )}
           <button className="btn previewButton" onClick={() => validate(true) && setPreview(true)}>
             <MessageSquare />
-            预览
+            试聊
           </button>
           {!history && (
-            <button className="primary" disabled={loading} onClick={() => review()}>
+            <button className="primary" disabled={loading || (!!p && !changed)} onClick={() => review()}>
               <Save />
-              {loading ? '核对中…' : '保存更改'}
+              {loading ? '正在核对…' : '保存档案'}
             </button>
           )}
         </div>
       </header>
       {error && (
-        <div className="notice alert mb" role="alert">
+        <div className="notice alert mb editorError" role="alert" id="editorError" data-field={invalidField}>
           {error}
         </div>
       )}
@@ -222,41 +215,49 @@ export function Editor({
       >
         <section className="card">
           <div className="bar">
-            <h2>人格设定</h2>
+            <h2>角色设定</h2>
           </div>
           <div className="editorbody">
             <div className="field">
               <label htmlFor="name">
-                人格名称 <span className="req">*</span>
+                档案名 <span className="req">*</span>
                 <span className="counter">{count(draft.name)}/24</span>
               </label>
               <input
                 id="name"
+                aria-invalid={invalidField === 'name'}
+                aria-describedby={invalidField === 'name' ? 'editorError' : undefined}
                 value={draft.name}
-                placeholder="给这份反差人格起个名字"
+                aria-required="true"
+                placeholder="输入便于识别的档案名"
                 onChange={(e) => change({ name: e.target.value })}
               />
             </div>
             <div className="field textbody">
               <label htmlFor="body">
-                反差人格正文 <span className="req">*</span>
+                反差设定 <span className="req">*</span>
                 <span className="counter">{count(draft.body)}/2000</span>
               </label>
               <textarea
                 id="body"
-                placeholder="描述角色的另一面、说话方式与行为习惯…"
+                aria-invalid={invalidField === 'body'}
+                aria-describedby={invalidField === 'body' ? 'editorError' : undefined}
+                aria-required="true"
+                placeholder="描述你希望角色如何回复。例如，语气更随和，回答时先说结论，再解释原因。"
                 value={draft.body}
                 onChange={(e) => change({ body: e.target.value })}
               />
             </div>
             <div className="field">
               <label htmlFor="fixed">
-                固定设定 <small>可选</small>
+                固定设定 <small>选填</small>
                 <span className="counter">{count(draft.fixed_settings)}/2000</span>
               </label>
               <textarea
                 id="fixed"
-                placeholder="各档位都要保留的身份、称呼与边界"
+                aria-invalid={invalidField === 'fixed'}
+                aria-describedby={invalidField === 'fixed' ? 'editorError' : undefined}
+                placeholder="填写所有档位都需要保留的身份、称呼或行为规则。"
                 value={draft.fixed_settings}
                 onChange={(e) => change({ fixed_settings: e.target.value })}
               />
@@ -273,7 +274,7 @@ export function Editor({
                       change({})
                     }}
                   />
-                  根据已有记忆评估
+                  根据历史记忆估算初始进度
                 </label>
                 {history && (
                   <HistoryInit
@@ -312,8 +313,8 @@ export function Editor({
       )}
       {conflict && p && sync && (
         <Modal
-          title="配置或进度已更新"
-          label={stage ? '同步最新数据并重新预览' : '同步最新数据并核对'}
+          title="档案有了新版本"
+          label={stage ? '同步并重新预览' : '比对两版'}
           close={() => setConflict(false)}
           confirm={async () => {
             const current = await sync(p.id, draft.base_persona_id, Boolean(stage))
@@ -322,17 +323,17 @@ export function Editor({
           }}
         >
           <p role="alert">
-            {stage ? '已保留人格草稿和所选档位。' : '已保留人格草稿。'}
-            同步后请核对最新状态，再确认保存。
+            {stage ? '正文和选好的档位都已保留。' : '草稿已保留。'}
+            请先核对差异，再决定是否覆盖。
           </p>
         </Modal>
       )}
       {confirm && (
-        <Modal title="确认保存" label="确认保存" close={() => setConfirm(false)} confirm={submit}>
+        <Modal title="保存这份角色档案？" label="确认保存" close={() => setConfirm(false)} confirm={submit}>
           <b>{draft.name}</b>
           {updated && (
             <div className="notice alert">
-              其他管理员已更新人格配置。请核对差异，或取消并修改草稿。
+              有人先一步保存了这份档案。请核对两版内容，选「取消」可继续修改。
               {differences(config(p), draft)}
               <label>
                 <input
@@ -340,26 +341,19 @@ export function Editor({
                   checked={checked}
                   onChange={(e) => setChecked(e.target.checked)}
                 />
-                已核对最新配置，使用整份草稿保存
+                我已核对，确认用整份草稿覆盖最新版本
               </label>
             </div>
           )}
           {stage && (
             <p>
-              同步当前反差程度和习惯值到 {value}%，清除趋势，保留固化程度。
-              {p && impact
-                ? '完成保护从' +
-                  (p.growth.completion_active ? '已达成' : '未达成') +
-                  '变为' +
-                  (impact.completion_active ? '已达成' : '未达成') +
-                  '。'
-                : ''}
+              保存后，反差值和习惯值将一同变为 {value}%。{p && '近期趋势归零，习惯稳定度不变。'}
+              {p && impact && p.growth.completion_active !== impact.completion_active && (impact.completion_active ? '保存后将启用达标保护，反差值和习惯值只升不降。' : '保存后将解除达标保护。')}
             </p>
           )}
           {stage && impact && <ImpactList impact={impact} personas={state?.personas ?? []} />}
           <p>
-            {scope}。
-            {scope === '未绑定' ? '保存不会改变现有对话。' : '已绑定场景从下一条消息使用新配置。'}
+            {scope === '未绑定' ? '尚未绑定对话。保存后可先试聊，到「对话绑定」指定私聊或群聊后才会生效。' : `${scope}会${state?.settings.enabled === false ? '在重新开启反差后' : '从下一条消息起'}使用这份档案。`}
           </p>
         </Modal>
       )}

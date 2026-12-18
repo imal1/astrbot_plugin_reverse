@@ -54,13 +54,13 @@ test('导入预览显示调整后的初始值、警告及纯文本正文，确�
   })
   expect(await screen.findByText('<b>文本</b>')).toBeTruthy()
   expect(screen.getByText('已按范围调整到 72%')).toBeTruthy()
-  expect(screen.getByText(/已禁用对话示例/)).toBeTruthy()
-  expect(screen.getByText('初始反差程度 72% · 习惯值 72%')).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('新名称'), { target: { value: '副本' } })
-  fireEvent.click(screen.getByText('确认导入'))
+  expect(screen.getByText(/对话示例已停用/)).toBeTruthy()
+  expect(screen.getByText('起始反差值 72% · 起始习惯值 72%')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('新档案名'), { target: { value: '另存' } })
+  fireEvent.click(screen.getByText('导入为新档案'))
   await vi.waitFor(() => expect(saved).toHaveBeenCalledWith('new'))
   expect(write).toHaveBeenCalledWith('persona.import', {
-    name: '副本',
+    name: '另存',
     text: '{}',
     base_persona_id: null,
   })
@@ -81,8 +81,8 @@ test('历史评估只预览，不同步档位，取消不创建', async () => {
       validate={() => true}
     />,
   )
-  fireEvent.change(screen.getByLabelText('授权范围'), { target: { value: 's' } })
-  fireEvent.click(screen.getByText('评估并预览'))
+  fireEvent.change(screen.getByLabelText('本次读取范围'), { target: { value: 's' } })
+  fireEvent.click(screen.getByText('预览初始进度'))
   expect(await screen.findByText('67.3%')).toBeTruthy()
   for (const v of ['52.8%', '43%', '上升']) expect(screen.getByText(v)).toBeTruthy()
   fireEvent.click(screen.getByText('取消'))
@@ -114,22 +114,53 @@ test('尚无已知场景也要展示删除后每条批量规则的去向，确�
       changed={false}
     />,
   )
-  fireEvent.click(screen.getByLabelText('更多操作'))
-  fireEvent.click(screen.getByText('删除人格'))
-  await screen.findByText('确认删除')
-  expect(screen.getByText('QQ · 群聊 → 默认使用 甲')).toBeTruthy()
-  expect(screen.getByText('微信 · 私聊 → 默认使用 AstrBot 原生设置')).toBeTruthy()
-  expect(screen.getByText('全平台 · 私聊 → 默认使用 AstrBot 原生设置')).toBeTruthy()
-  fireEvent.click(screen.getByText('确认删除'))
+  fireEvent.click(screen.getByLabelText('档案操作'))
+  fireEvent.click(screen.getByText('删除档案'))
+  await screen.findByText('永久删除这份档案')
+  expect(screen.getByText('QQ · 群聊 → 之后用 甲')).toBeTruthy()
+  expect(screen.getByText('微信 · 私聊 → 之后用 AstrBot 原人格')).toBeTruthy()
+  expect(screen.getByText('全部平台 · 私聊 → 之后用 AstrBot 原人格')).toBeTruthy()
+  fireEvent.click(screen.getByText('永久删除这份档案'))
   await vi.waitFor(() => expect(removed).toHaveBeenCalledOnce())
   expect(write).toHaveBeenCalledWith('persona.delete', { persona_id: 'b', impact_id: 'removal' })
 })
+test('切换评估方式后保留尚未保存的模型选择', () => {
+  const snapshot = {...state, settings: {...state.settings, eval_model_mode: 'decision', eval_model_id: 'a'}, host_meta: {...state.host_meta, decision_models: [{id:'a',name:'A'},{id:'b',name:'B'}], chat_models:[{id:'c',name:'C'}]}} as Snapshot
+  render(<SettingsPage state={snapshot} write={vi.fn()} dirty={vi.fn()} cleared={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('评估用的决策模型'), {target:{value:'b'}})
+  fireEvent.click(screen.getByRole('radio', {name:'指定聊天模型'}))
+  fireEvent.change(screen.getByLabelText('评估用的聊天模型'), {target:{value:'c'}})
+  fireEvent.click(screen.getByRole('radio', {name:'AstrBot 决策模型'}))
+  expect((screen.getByLabelText('评估用的决策模型') as HTMLSelectElement).value).toBe('b')
+})
+
+test('设置可撤销，改回原值后取消离开提醒，保存前只列出实际变更', () => {
+  const dirty = vi.fn()
+  render(<SettingsPage state={state} write={vi.fn()} dirty={dirty} cleared={vi.fn()} />)
+  const save = screen.getByRole('button', { name: '保存设置' }) as HTMLButtonElement
+  expect(save.disabled).toBe(true)
+  const toggle = screen.getByRole('switch', { name: '启用反差' })
+  fireEvent.click(toggle)
+  expect(dirty).toHaveBeenLastCalledWith(true)
+  fireEvent.click(toggle)
+  expect(dirty).toHaveBeenLastCalledWith(false)
+  fireEvent.change(screen.getByLabelText('每聊几轮评估'), { target: { value: '8' } })
+  fireEvent.click(save)
+  const dialog = screen.getByRole('dialog')
+  expect(dialog.textContent).toContain('5 轮 → 8 轮')
+  expect(dialog.textContent).not.toContain('启用反差')
+  fireEvent.click(screen.getByText('取消'))
+  fireEvent.click(screen.getByText('撤销本页修改'))
+  expect(save.disabled).toBe(true)
+  expect(screen.getByDisplayValue('5')).toBeTruthy()
+})
+
 test('彻底清除先列出实际范围，取消保留', async () => {
   const write = vi.fn()
   mock({ personas: 2, bindings: 3, records: 42, caches: 1 })
   render(<SettingsPage state={state} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
-  fireEvent.click(screen.getByText('清除全部数据'))
-  expect(await screen.findByText(/42 条记录/)).toBeTruthy()
+  fireEvent.click(screen.getByText('清空全部数据'))
+  expect(await screen.findByText(/42 条养成记录/)).toBeTruthy()
   fireEvent.click(screen.getByText('取消'))
   expect(write).not.toHaveBeenCalled()
 })
@@ -142,27 +173,28 @@ test('具体决策模型失效后保留原选择并提示重选，显式改为�
   }
   const write = vi.fn(async (_action, settings) => ({ ...snapshot, settings }))
   render(<SettingsPage state={snapshot} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
-  const select = screen.getByLabelText('决策模型') as HTMLSelectElement
+  const select = screen.getByLabelText('评估用的决策模型') as HTMLSelectElement
   expect(select.value).toBe('removed')
-  expect(screen.queryByText(/当前将跟随 AstrBot 默认决策模型/)).toBeNull()
-  expect(screen.getByText(/已选评估模型不可用，请重新选择/)).toBeTruthy()
+  expect(screen.queryByText(/当前沿用 AstrBot 默认决策模型/)).toBeNull()
+  expect(screen.getByText(/原来的评估模型已不可用，请重新选择/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('switch', { name: '启用反差' }))
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  fireEvent.click(screen.getByRole('button', { name: '确认' }))
   expect((await screen.findByRole('alert')).textContent).toContain('请重新选择')
+  expect(document.activeElement).toBe(select)
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(write).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: '取消' }))
   fireEvent.change(select, { target: { value: '' } })
-  expect(screen.getByText(/当前将跟随 AstrBot 默认决策模型/)).toBeTruthy()
-  expect(screen.queryByText(/已选评估模型不可用/)).toBeNull()
+  expect(screen.getByText(/当前沿用 AstrBot 默认决策模型/)).toBeTruthy()
+  expect(screen.queryByText(/原来的评估模型已不可用/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  fireEvent.click(screen.getByRole('button', { name: '确认' }))
+  fireEvent.click(screen.getByRole('button', { name: '确认应用' }))
   await vi.waitFor(() => expect(write).toHaveBeenCalledWith(
     'settings.update',
     expect.objectContaining({ eval_model_mode: 'decision', eval_model_id: null }),
   ))
 })
 
-test('插件设置支持发送报错给管理员默认关闭、记忆联动改名与评估模型 Radio 二选一', async () => {
+test('插件设置支持出错时私聊管理员默认关闭、记忆联动改名与评估模型 Radio 二选一', async () => {
   const settingsState = {
     ...state,
     settings: {
@@ -191,31 +223,31 @@ test('插件设置支持发送报错给管理员默认关闭、记忆联动改�
   render(<SettingsPage state={settingsState} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
 
   // 不再包含运行诊断和融合缓存（已整合到运行记录）
-  expect(screen.queryByRole('heading', { name: '运行诊断' })).toBeNull()
-  expect(screen.queryByRole('heading', { name: '融合缓存' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: '运行检查' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: '合成缓存' })).toBeNull()
 
   // 记忆联动改名（需求 6）
   expect(screen.queryByText('允许只读联动')).toBeNull()
-  expect(screen.getByRole('switch', { name: '启用记忆联动' })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: '评估时参考记忆' })).toBeTruthy()
   expect(screen.getByText(/不修改原记忆库/)).toBeTruthy()
 
   // Issue #23：旧配置缺失 notify_admin_on_error 时默认关闭，开启后提交持久化
-  const notifySwitch = screen.getByRole('switch', { name: '发送报错给管理员' })
+  const notifySwitch = screen.getByRole('switch', { name: '回复失败时私信管理员' })
   expect(notifySwitch.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(notifySwitch)
   expect(notifySwitch.getAttribute('aria-checked')).toBe('true')
 
   // 需求 5：决策模型 Radio + 选择具体决策模型并保存回显
   const decisionRadio = screen.getByRole('radio', { name: /AstrBot 决策模型/ }) as HTMLInputElement
-  const llmRadio = screen.getByRole('radio', { name: /独立 LLM/ }) as HTMLInputElement
+  const llmRadio = screen.getByRole('radio', { name: /指定聊天模型/ }) as HTMLInputElement
   expect(decisionRadio.checked).toBe(true)
   expect(llmRadio.checked).toBe(false)
-  const decisionSelect = screen.getByLabelText('决策模型') as HTMLSelectElement
+  const decisionSelect = screen.getByLabelText('评估用的决策模型') as HTMLSelectElement
   expect(decisionSelect.value).toBe('')
-  expect(screen.getByText('跟随 AstrBot 默认决策模型')).toBeTruthy()
+  expect(screen.getByText('沿用默认决策模型')).toBeTruthy()
   fireEvent.change(decisionSelect, { target: { value: 'dec-a' } })
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  fireEvent.click(await screen.findByRole('button', { name: '确认' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认应用' }))
   await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
   expect(write).toHaveBeenLastCalledWith(
     'settings.update',
@@ -225,21 +257,21 @@ test('插件设置支持发送报错给管理员默认关闭、记忆联动改�
       eval_model_id: 'dec-a',
     }),
   )
-  expect((screen.getByLabelText('决策模型') as HTMLSelectElement).value).toBe('dec-a')
+  expect((screen.getByLabelText('评估用的决策模型') as HTMLSelectElement).value).toBe('dec-a')
 
-  // 切换到独立 LLM：必选具体聊天模型，未选时拦截保存，选择后保存回显
+  // 切换到指定聊天模型：必选具体聊天模型，未选时拦截保存，选择后保存回显
   fireEvent.click(llmRadio)
   expect(llmRadio.checked).toBe(true)
-  const llmSelect = screen.getByLabelText('独立评估模型') as HTMLSelectElement
+  const llmSelect = screen.getByLabelText('评估用的聊天模型') as HTMLSelectElement
   expect(llmSelect.value).toBe('')
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  fireEvent.click(await screen.findByRole('button', { name: '确认' }))
-  expect((await screen.findByRole('alert')).textContent).toContain('评估模型')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect((await screen.findByRole('alert')).textContent).toContain('评估变化')
+  expect(document.activeElement).toBe(llmSelect)
   expect(write).toHaveBeenCalledTimes(1)
-  fireEvent.click(screen.getByRole('button', { name: '取消' }))
   fireEvent.change(llmSelect, { target: { value: 'chat-a' } })
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  fireEvent.click(await screen.findByRole('button', { name: '确认' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认应用' }))
   await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2))
   expect(write).toHaveBeenLastCalledWith(
     'settings.update',
@@ -248,5 +280,5 @@ test('插件设置支持发送报错给管理员默认关闭、记忆联动改�
       eval_model_id: 'chat-a',
     }),
   )
-  expect((screen.getByLabelText('独立评估模型') as HTMLSelectElement).value).toBe('chat-a')
+  expect((screen.getByLabelText('评估用的聊天模型') as HTMLSelectElement).value).toBe('chat-a')
 })
