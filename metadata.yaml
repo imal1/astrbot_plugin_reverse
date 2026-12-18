@@ -1,7 +1,11 @@
 name: astrbot_plugin_reverse
 author: imal1
 version: "1.2.1"
-desc: 为不同的私聊和群聊设置角色，调整反差程度，或让角色随聊天逐渐改变。
+short_desc: 为私聊和群聊分别设置角色，支持六档人格融合、独立试聊与自动养成。
+desc: |
+  在 AstrBot 管理页创建角色档案，先试聊，再绑定到指定私聊或整个群聊。
+  可以直接使用反差设定，也可以选择基础人格，调节反差程度或开启互动养成。
+  同一档案共享养成进度，各段对话沿用原有记忆权限。试聊、融合和评估可能产生模型费用。
 views:
   - name: reverse
     target: plugin_page
@@ -12,7 +16,11 @@ repo: https://github.com/imal1/astrbot_plugin_reverse
 category: ai_context
 tags:
   - 人格
-  - 场景
+  - 角色扮演
+  - 对话绑定
+  - 养成
 astrbot_version: ">=4.30.4,<5"
 links:
   issues: https://github.com/imal1/astrbot_plugin_reverse/issues
+  documentation: https://github.com/imal1/astrbot_plugin_reverse#readme
+  community: https://github.com/imal1/astrbot_plugin_reverse/discussions
