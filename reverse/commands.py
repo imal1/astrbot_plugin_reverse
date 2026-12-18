@@ -1,4 +1,4 @@
-"""平台管理员指令。确认仅可由同一实例、同一账号在私聊中提交。"""
+"""反差管理员指令。确认仅可由同一实例、同一账号在私聊中提交。"""
 
 import secrets
 from time import monotonic
@@ -7,7 +7,7 @@ from uuid import uuid4
 from . import scenes
 from .growth import percent
 from .request import scene_from
-from .validation import Invalid, find
+from .validation import Invalid, find, plugin_admin_ids
 
 
 def plan(state, scene, op, arg):
@@ -67,14 +67,20 @@ def preview(state, scene, op, payload, impact):
 
 
 async def execute(service, event, line):
-    if service.terminated or not event.is_admin() or not event.get_sender_id():
+    if service.terminated or not event.get_sender_id():
         return
     scene = scene_from(event)
     if not scene:
         return
     with service.store.transaction(write=True) as (state, _):
         settings = state["settings"]
-        if not settings["enabled"]:
+        admins = plugin_admin_ids(
+            settings, scene["platform"], scene["platform_instance_id"]
+        )
+        allowed = (
+            event.is_admin() if admins is None else str(event.get_sender_id()) in admins
+        )
+        if not allowed or not settings["enabled"]:
             return
         # 4.30 的 call_llm=True 表示已有处理程序接管，阻止宿主的默认模型请求。
         event.should_call_llm(True)

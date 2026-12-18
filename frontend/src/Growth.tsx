@@ -29,14 +29,16 @@ export function Toggle({
 
 type Weighted = Member & { weight?: number | null }
 
-function Users({
+export function Users({
   items,
   platforms,
+  admins = false,
   weights = false,
   change,
 }: {
   items: Weighted[]
   platforms: Platform[]
+  admins?: boolean
   weights?: boolean
   change: (v: Weighted[]) => void
 }) {
@@ -49,6 +51,7 @@ function Users({
     const p = platforms[idx]
     if (!p || !user_id || count(user_id) > 64)
       return setError('请选择机器人，再填写对方的账号 ID（1 至 64 个字符）。')
+    if (admins && /[:\x00-\x1f\x7f]/.test(user_id)) return setError('请填写账号 ID，不要填写完整的会话标识。')
     const i = items.findIndex(
       (m) =>
         m.user_id === user_id &&
@@ -65,7 +68,7 @@ function Users({
     <div className="od-stack g8">
       <div className="adminLine endline">
         <label className="field">
-          收消息的机器人
+          {admins ? '管理的机器人' : '收消息的机器人'}
           <select value={idx} onChange={(e) => select(+e.target.value)}>
             {!platforms.length && <option>暂无可用机器人</option>}
             {platforms.map((p, i) => (
@@ -81,7 +84,7 @@ function Users({
         </label>
         <button type="button" className="btn" onClick={add}>
           <Plus />
-          {weights ? '设置个人权重' : '加入名单'}
+          {admins ? '添加管理员' : weights ? '设置个人权重' : '加入名单'}
         </button>
       </div>
       {error && (

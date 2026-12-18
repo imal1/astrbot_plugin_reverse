@@ -34,6 +34,17 @@ def choice(value, field, options):
     return value
 
 
+def plugin_admin_ids(settings, platform, instance):
+    """None 表示沿用 AstrBot；空名单表示本机器人没有插件管理员。"""
+    if settings.get("admin_scope", "astrbot") == "astrbot":
+        return None
+    return [
+        row["user_id"]
+        for row in settings.get("plugin_admins", [])
+        if row["platform"] == platform and row["platform_instance_id"] == instance
+    ]
+
+
 def examples(items, limit=2000):
     if not isinstance(items, list):
         raise Invalid("examples", "请填写完整的问答对。")

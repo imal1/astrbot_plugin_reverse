@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import type { Management, Settings, Snapshot } from './types'
-import { Toggle } from './Growth'
+import { Toggle, Users } from './Growth'
 import { Modal } from './ui'
 import { sourceStatus } from './History'
 import { request, failure } from './lib/bridge'
@@ -9,6 +9,8 @@ import { request, failure } from './lib/bridge'
 function normalize(raw: Settings): Settings {
   return {
     ...raw,
+    admin_scope: raw.admin_scope ?? 'astrbot',
+    plugin_admins: raw.plugin_admins ?? [],
     notify_admin_on_error: Boolean(raw.notify_admin_on_error),
     eval_model_mode: raw.eval_model_mode ?? 'decision',
     eval_model_id: raw.eval_model_id ?? null,
@@ -16,7 +18,8 @@ function normalize(raw: Settings): Settings {
 }
 
 const labels = {
-  enabled: '启用反差', command_enabled: '允许管理员使用聊天指令', notify_admin_on_error: '回复失败时私信管理员',
+  enabled: '启用反差', admin_scope: '管理员范围', plugin_admins: '插件管理员',
+  command_enabled: '允许管理员使用聊天指令', notify_admin_on_error: '回复失败时私信管理员',
   fusion_model_id: '设定合成模型', eval_model_mode: '评估方式', eval_model_id: '评估模型',
   eval_every_turns: '每隔几轮评估', eval_idle_minutes: '停聊时长',
   memory_linkage_enabled: '评估时参考记忆', memory_source_id: '记忆插件',
@@ -39,12 +42,16 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
   const decisionModels = state.host_meta.decision_models ?? []
   const decision = s.eval_model_mode === 'decision'
   const evalChoices = decision ? decisionModels : models
-  const changes = keys.filter(k => s[k] !== saved[k])
+  function changed(data: Settings, key: keyof Settings) {
+    return key === 'plugin_admins' ? JSON.stringify(data[key]) !== JSON.stringify(saved[key]) : data[key] !== saved[key]
+  }
+  const changes = keys.filter(k => changed(s, k))
   const fusionLost = s.fusion_model_id && !models.some(m => m.id === s.fusion_model_id)
   const evalLost = s.eval_model_id && !evalChoices.some(m => m.id === s.eval_model_id)
   const source = sources.find(m => m.id === s.memory_source_id)
   const available = sources.filter(m => ['available', 'daily_only'].includes(m.status))
   const errors: Partial<Record<keyof Settings, string>> = {}
+  if (s.admin_scope === 'custom' && !s.plugin_admins?.length) errors.plugin_admins = '请至少添加一位插件管理员。'
   if (fusionLost) errors.fusion_model_id = '合成模型已不可用，请重新选择。'
   if (evalLost) errors.eval_model_id = '原来的评估模型已不可用，请重新选择。'
   else if (!decision && !s.eval_model_id) errors.eval_model_id = models.length ? '请选择一个聊天模型来评估变化。' : '暂无聊天模型。请改用 AstrBot 决策模型，或先去 AstrBot 添加聊天模型。'
@@ -52,8 +59,10 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
   if (s.memory_linkage_enabled && !s.memory_source_id) errors.memory_source_id = available.length ? '请选择记忆来源。' : '没找到可用的记忆。请检查「我会牢牢记住你」是否已安装并授权，或先关闭「评估时参考记忆」。'
 
   function describe(k: keyof Settings, data: Settings) {
-    const value = data[k]
+    const value = k === 'plugin_admins' ? undefined : data[k]
     switch (k) {
+      case 'admin_scope': return data.admin_scope === 'custom' ? '自定义插件管理员' : '沿用 AstrBot 管理员'
+      case 'plugin_admins': return data.plugin_admins?.map(m => `${m.platform} / ${m.platform_instance_id} · ${m.user_id}`).join('、') || '无'
       case 'eval_every_turns': return `${value} 轮`
       case 'eval_idle_minutes': return `${value} 分钟`
       case 'eval_model_mode': return modes[data.eval_model_mode]
@@ -66,7 +75,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
   function update(data: Partial<Settings>) {
     const next = { ...s, ...data }
     set(next)
-    dirty(keys.some(k => next[k] !== saved[k]))
+    dirty(keys.some(k => changed(next, k)))
   }
   function check() {
     const first = keys.find(k => errors[k])
@@ -100,8 +109,21 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
         <h2>插件与通知</h2>
         <div className="settingsRows">
           <Toggle on={s.enabled} set={enabled => update({enabled})} hint="暂停后，所有聊天沿用 AstrBot 原有的人格设置。绑定和进度会保留，暂停时间不计入养成。">{labels.enabled}</Toggle>
+          <div className="formRow">
+            <div><label htmlFor="admin_scope">管理员范围</label><small>聊天指令和报错私信共用这份名单。群主和群管理员不会自动获得权限。</small></div>
+            <select id="admin_scope" value={s.admin_scope} onChange={e => update({admin_scope: e.target.value === 'custom' ? 'custom' : 'astrbot'})}>
+              <option value="astrbot">沿用 AstrBot 管理员</option>
+              <option value="custom">自定义插件管理员</option>
+            </select>
+          </div>
+          {s.admin_scope === 'custom' && <div className="od-stack g8" id="plugin_admins" tabIndex={-1}>
+            <b>插件管理员</b>
+            <small>只有下列账号能在对应机器人上管理反差。添加账号不会授予 AstrBot 管理权限。</small>
+            <Users admins items={s.plugin_admins ?? []} platforms={state.host_meta.platforms ?? []} change={plugin_admins => update({plugin_admins})} />
+            {errors.plugin_admins && <small className="err" role="alert">{errors.plugin_admins}</small>}
+          </div>}
           <Toggle on={s.command_enabled} set={command_enabled => update({command_enabled})} hint="管理员可在聊天中发送 /reverse 查看角色，也可用子指令修改绑定。">{labels.command_enabled}</Toggle>
-          <Toggle on={!!s.notify_admin_on_error} set={notify_admin_on_error => update({notify_admin_on_error})} hint="回复失败时，只私信当前对话的管理员。消息只有错误摘要，不含聊天原文，也不会转发到群里。">{labels.notify_admin_on_error}</Toggle>
+          <Toggle on={!!s.notify_admin_on_error} set={notify_admin_on_error => update({notify_admin_on_error})} hint="只发送错误摘要，不含聊天原文。无法私信时不会转发到群里。">{labels.notify_admin_on_error}</Toggle>
           <details><summary>/reverse 指令一览</summary>
             <dl className="commandList">
               <dt>/reverse</dt><dd>查看本次对话的角色</dd>

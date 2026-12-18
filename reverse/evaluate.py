@@ -24,7 +24,22 @@ def configure(service, state, data):
     if set(data) - set(s):
         raise Invalid("settings", "未知设置项。")
     enabled = s["enabled"]
+    old_scope, old_admins = s["admin_scope"], s["plugin_admins"]
     s.update(data)
+    choice(s["admin_scope"], "admin_scope", ("astrbot", "custom"))
+    if s["admin_scope"] == "custom" and not s["plugin_admins"]:
+        raise Invalid("plugin_admins", "请至少添加一位插件管理员。")
+    if old_admins != s["plugin_admins"] or (
+        old_scope != "custom" and s["admin_scope"] == "custom"
+    ):
+        rows = growth.members(
+            s["plugin_admins"], "plugin_admins", service.host.platforms()
+        )
+        for row in rows:
+            row.pop("label")
+            if ":" in row["user_id"] or not row["user_id"].isprintable():
+                raise Invalid("plugin_admins", "请填写有效的账号 ID。")
+        s["plugin_admins"] = rows
     for k in (
         "enabled",
         "command_enabled",

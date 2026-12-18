@@ -286,6 +286,30 @@ async def test_incompatibility_never_replies_to_session_and_respects_admin_notif
             ):
                 assert forbidden not in text
 
+    # 自定义范围替换宿主名单，其他机器人没有匹配项时不回退。
+    proactive_sent.clear()
+    ev.get_platform_name = lambda: "aiocqhttp"
+    entry = {"platform": "aiocqhttp", "platform_instance_id": "qq1", "user_id": "30003"}
+    assert (
+        await call_admin(
+            "settings.update", {"admin_scope": "custom", "plugin_admins": [entry]}
+        )
+    )["ok"]
+    await api.apply(ev, bad_req)
+    assert [umo for umo, _ in proactive_sent] == (
+        ["qq1:FriendMessage:30003"] if notify_enabled else []
+    )
+    proactive_sent.clear()
+    ev.get_platform_id = lambda: "qq2"
+    ev.unified_msg_origin = ev.unified_msg_origin.replace("qq1:", "qq2:")
+    context.platform_manager.platform_insts.append(
+        Obj(
+            meta=lambda: Obj(id="qq2", name="aiocqhttp", support_proactive_message=True)
+        )
+    )
+    await api.apply(ev, bad_req)
+    assert not proactive_sent and not session_replies
+
 
 @pytest.mark.parametrize("adapter", ["aiocqhttp", "discord", "mattermost", "unknown"])
 async def test_incompatibility_exception_sanitized_and_no_fallback_on_delivery_failure(
