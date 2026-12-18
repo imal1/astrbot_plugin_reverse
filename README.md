@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(max-width: 640px)" srcset="docs/images/cover-mobile.png">
-    <img src="docs/images/cover.png" width="100%" alt="反差 Reverse · 群里一本正经，私聊有点犯规。问知秋今晚还看星星吗，群里她说周六八点原地集合，私聊她说今晚想看你脸红。">
+    <img src="docs/images/cover.png" width="100%" alt="反差 Reverse · 群里一本正经，私聊有点犯规。问「下雨了，今晚还看星星吗？」群聊版回答「今晚取消，周六八点原地集合。」私聊版回答「星星改天看。今晚想看你脸红。」">
   </picture>
 </p>
 
@@ -13,42 +13,42 @@
 </p>
 
 <p align="center">
-  <a href="#安装"><strong>安装插件</strong></a>　·　<a href="#试试知秋的两副面孔">导入示例</a>　·　<a href="#从高冷到偏心">反差养成</a>　·　<a href="#管理员指令">管理员指令</a>　·　<a href="#费用与隐私">费用与隐私</a>
+  <a href="#安装"><strong>安装插件</strong></a>　·　<a href="#试用反差人格">导入示例</a>　·　<a href="#从高冷到偏心">反差养成</a>　·　<a href="#管理员指令">管理员指令</a>　·　<a href="#费用与隐私">费用与隐私</a>
 </p>
 
-**反差（Reverse）** 是 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的场景人格插件。你可以让同一个角色在群里冷静地安排活动，私下偶尔说句让人脸红的话。也可以从一点点偏心开始，让角色随着聊天慢慢改变。
+**反差（Reverse）** 让 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的同一个角色在不同对话里有不同的表现。群里是冷静的领队，私聊时却只对你偏心。你可以直接写好这份**反差人格**，也可以让它随着聊天慢慢显露出来。
 
 - **按对话选角色**　私聊按人绑定，群聊按整群绑定。同一个人从群聊转到私聊，可以遇见角色的另一面。
 - **先试聊，再上线**　在管理页切换六个档位，查看本次设定和原文。试聊不会写入正式记忆，也不会改变养成进度。
 - **共享进度，保留各自的记忆权限**　使用同一档案的对话共享养成结果。关系、聊天历史和记忆可见范围仍由原会话与相关插件管理。
 
-![角色档案中，两份档案都参考知秋，分别绑定私聊和群聊。也可以不选基础人格。](docs/images/roles.png)
+![反差人格的群聊版和私聊版参考同一个基础人格，分别绑定群聊和私聊。](docs/images/roles.png)
 
 ## 安装
 
 准备好 **AstrBot `>=4.30.4,<5`** 和可用的聊天模型。安装包已包含管理页，无需安装额外 Python 依赖或自行编译前端。
 
-在管理面板打开 **插件 → 已安装 → 安装插件（＋）→ 从链接安装**，粘贴仓库地址。
+在 AstrBot 插件市场搜索 [反差](https://cloud.astrbot.app/plugin/imal1/astrbot_plugin_reverse)，确认作者为 `imal1` 后安装。也可以在管理面板打开 **插件 → 已安装 → 安装插件（＋）→ 从链接安装**，粘贴仓库地址。
 
 ```text
 https://github.com/imal1/astrbot_plugin_reverse
 ```
 
-也可以在 [Releases](https://github.com/imal1/astrbot_plugin_reverse/releases/latest) 下载 `astrbot_plugin_reverse-版本号.zip`，选择「从文件安装」。升级前请备份插件数据目录中的 `reverse.sqlite3`。
+离线安装时，在 [Releases](https://github.com/imal1/astrbot_plugin_reverse/releases/latest) 下载 `astrbot_plugin_reverse-版本号.zip`，选择「从文件安装」。升级前请备份插件数据目录中的 `reverse.sqlite3`。
 
-## 试试知秋的两副面孔
+## 试用反差人格
+
+试着在群里和私聊里问同一位观星领队「下雨了，今晚还看星星吗？」
+
+| 反差人格 | 示例回复 | 示例档案 |
+| --- | --- | --- |
+| 群聊版 | 今晚取消，周六八点原地集合。 | [群聊版 JSON](https://raw.githubusercontent.com/imal1/astrbot_plugin_reverse/main/docs/examples/persona-group.json) |
+| 私聊版 | 星星改天看。今晚想看你脸红。 | [私聊版 JSON](https://raw.githubusercontent.com/imal1/astrbot_plugin_reverse/main/docs/examples/persona-private.json) |
 
 > **你**　那你怎么不在群里说？<br>
-> **知秋**　怕他们起哄，更怕你不当真。
+> **私聊版**　怕他们起哄，更怕你不当真。
 
-知秋是周末观星活动的领队。下载下面两份 JSON 档案，就可以用同一句话试出两种语气。
-
-| 示例档案 | 适合绑定到 | 试着问一句 |
-| --- | --- | --- |
-| [冷面领队 ↓](https://github.com/imal1/astrbot_plugin_reverse/releases/download/v1.2.1/zhiqiu-group.json) | 观星俱乐部群聊 | 雨一直下，今晚怎么安排？ |
-| [私下偏心 ↓](https://github.com/imal1/astrbot_plugin_reverse/releases/download/v1.2.1/zhiqiu-private.json) | 指定朋友的私聊 | 只有一把伞，你打算怎么办？ |
-
-1. **导入档案**　用 Dashboard 管理员账号打开「反差 → 角色档案 → 导入档案」。每次选择一个文件，核对内容，点「导入为新档案」。也可以直接「新建角色档案」，只填档案名和反差设定。
+1. **导入档案**　把上面的两个链接分别另存为 `.json` 文件。用 Dashboard 管理员账号打开「反差 → 角色档案 → 导入档案」。每次选择一个文件，核对内容，点「导入为新档案」。也可以直接「新建角色档案」，只填档案名和反差设定。
 2. **试聊**　首次导入可保留「不使用基础人格」，直接体验两份设定。打开档案，点「试聊」，问同一个问题。图中的台词和进度是演示数据，实际回复由你的模型生成。
 3. **选对话**　在「对话绑定」点「给私聊选角色」或「给群聊选角色」。选好档案和机器人，填写用户或群 ID，点「预览变更」，核对后「确认绑定」。下一条消息起生效。
 
@@ -59,7 +59,7 @@ https://github.com/imal1/astrbot_plugin_reverse
 
 ![在试聊窗口比较语气，可以随时查看本次设定和原文](docs/images/trial.png)
 
-[冷面领队 JSON](docs/examples/zhiqiu-group.json) · [私下偏心 JSON](docs/examples/zhiqiu-private.json)
+[查看群聊版原文](docs/examples/persona-group.json) · [查看私聊版原文](docs/examples/persona-private.json)
 
 </details>
 
@@ -67,7 +67,7 @@ https://github.com/imal1/astrbot_plugin_reverse
 
 想保留角色原来的语气，就在档案里选择 AstrBot 已有的「基础人格」，再写下希望逐渐显露的「反差设定」。名字、身份和始终需要遵守的约定放在「固定设定」里。反差只读引用基础人格，你仍然可以在 AstrBot 中维护它。
 
-| 反差档位 | 如果知秋听到「我没带伞」 |
+| 反差档位 | 你说「我没带伞」时，角色可能这样回 |
 | --- | --- |
 | 10% · 微弱反差 | 服务台可以借伞，记得登记。 |
 | 30% · 较弱反差 | 先在门口等，别淋雨。 |
@@ -152,7 +152,9 @@ https://github.com/imal1/astrbot_plugin_reverse
 
 ## 兼容性与参与
 
-已在隔离的 **AstrBot 4.30.4** 中检查安装、重载和从反差 1.2.0 升级。实际平台能力取决于适配器。QQ 和微信真实账号的消息投递、生产记忆来源的访问控制与历史授权仍待验证。
+**支持哪些平台？** 反差通过 AstrBot 的标准私聊和群聊事件识别对话，适配器清单见 [metadata.yaml](metadata.yaml)。管理页的「机器人」只列出当前 AstrBot 已加载的实例。各平台能否接收群消息、主动私信管理员，取决于接入方式和机器人权限。
+
+在隔离的 **AstrBot 4.30.4** 中验证了安装、重载、从反差 1.2.0 升级和示例导入导出。已用模拟事件检查清单中各适配器 ID 的对话绑定和人格切换。真实账号的消息投递、生产记忆来源的访问控制与历史授权仍待验证。
 
 [场景与管理](docs/场景与管理.md) · [养成细节](docs/反差养成.md) · [术语表](GLOSSARY.md) · [设计决策](docs/adr/)
 

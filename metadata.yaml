@@ -1,7 +1,7 @@
 name: astrbot_plugin_reverse
 author: imal1
 version: "1.2.1"
-short_desc: 群里高冷，私聊偏心。为不同对话设置角色，支持六档人格融合、独立试聊和自动养成。
+short_desc: 群里高冷，私聊偏心。为不同对话设置反差人格，支持六档人格融合、独立试聊和自动养成。
 desc: |
   在 AstrBot 管理页创建角色档案，先试聊，再绑定到指定私聊或整个群聊。
   可以直接使用反差设定，也可以选择基础人格，调节反差程度或开启互动养成。
@@ -19,6 +19,27 @@ tags:
   - 角色扮演
   - 对话绑定
   - 养成
+support_platforms:
+  - aiocqhttp
+  - qq_official
+  - qq_official_webhook
+  - telegram
+  - wecom
+  - wecom_ai_bot
+  - lark
+  - dingtalk
+  - discord
+  - slack
+  - kook
+  - vocechat
+  - weixin_official_account
+  - weixin_oc
+  - satori
+  - misskey
+  - line
+  - matrix
+  - mattermost
+  - webchat
 astrbot_version: ">=4.30.4,<5"
 links:
   issues: https://github.com/imal1/astrbot_plugin_reverse/issues
