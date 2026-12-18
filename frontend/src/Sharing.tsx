@@ -60,7 +60,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
           onChange={(e) => inspect(e.target.files?.[0])}
         />
       </label>
-      <small>最多 100,000 字节。只新建人格，不恢复外部授权、历史或绑定。</small>
+      <small>限 100 KB。导入会新建一份人格，不带入聊天记录、授权和绑定。</small>
       {error && (
         <span role="alert" className="err">
           {error}
@@ -223,7 +223,7 @@ export function More({
       )}
       {panel === 'export' && (
         <Modal title="导出 JSON" close={close}>
-          <p>请在分享前检查正文和示例。若宿主限制下载，可全选并复制下方 JSON。</p>
+          <p>文件里有你写的正文、示例和养成引导，分享前请检查隐私。无法下载时，点一下文本框即可全选复制。</p>
           <textarea
             aria-label="导出内容"
             value={text}
@@ -247,7 +247,7 @@ export function More({
             removed()
           }}
         >
-          <p>同步移除下列绑定、进度、{impact.records} 条记录及缓存，无法撤回。其他插件数据保留。</p>
+          <p>删除后无法恢复。此人格的绑定、养成进度、{impact.records} 条记录和缓存也会一起删除。</p>
           <Metrics value={impact.progress ?? p.growth} />
           <ImpactList personas={state.personas} impact={impact} />
         </Modal>

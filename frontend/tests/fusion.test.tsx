@@ -243,7 +243,7 @@ test.each([
     expect(writes()).toHaveLength(3)
     fireEvent.click(screen.getByRole('checkbox', { name: /已核对/ }))
     fireEvent.click(retrySecond)
-    await screen.findByText('操作已成功保存')
+    await screen.findByText('人格已保存')
     expect(writes()).toHaveLength(4)
     const finalWrite = writes().at(-1)?.[1]
     expect(finalWrite).toMatchObject({
@@ -334,7 +334,7 @@ test('草稿切独立与已有失效基础人格普通编辑可同步，切向�
   expect(screen.getByText(/本地草稿\s+独立使用/)).toBeTruthy()
   fireEvent.click(screen.getByRole('checkbox', { name: /已核对/ }))
   fireEvent.click(retry)
-  await screen.findByText('操作已成功保存')
+  await screen.findByText('人格已保存')
   const writes = apiStandalone.mock.calls.filter(([, r]) => r.action === 'persona.update')
   expect(writes.at(-1)?.[1]).toMatchObject({
     version: 2,
@@ -355,7 +355,7 @@ test('草稿切独立与已有失效基础人格普通编辑可同步，切向�
   expect(screen.getByText(/其他管理员的正文/)).toBeTruthy()
   fireEvent.click(screen.getByRole('checkbox', { name: /已核对/ }))
   fireEvent.click(retryBroken)
-  await screen.findByText('操作已成功保存')
+  await screen.findByText('人格已保存')
   second.unmount()
 
   // 3. 草稿切换引用到已失效的基础人格 b，拒绝同步并保留草稿

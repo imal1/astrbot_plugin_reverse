@@ -21,9 +21,10 @@ test('双区平铺、群聊区自动锁定且单平台实例自动选中，批�
 
   fireEvent.click(screen.getByRole('button', { name: '添加群聊绑定' }))
   expect(screen.queryByLabelText('绑定消息类型')).toBeNull()
-  expect(screen.getByText(/已自动选中唯一可用实例/)).toBeTruthy()
+  expect(screen.getByText('aiocqhttp / example')).toBeTruthy()
+  expect(screen.queryByLabelText(/选择实例/)).toBeNull()
 
-  const ids = screen.getByLabelText(/对象标识（群 ID）/)
+  const ids = screen.getByLabelText(/群 ID/)
   fireEvent.change(ids, { target: { value: '100\n' + '1'.repeat(65) } })
   const submit = () => fireEvent.click(screen.getByRole('button', { name: '预览影响' }))
   submit()
@@ -86,12 +87,21 @@ test('支持从近期活跃对象快选并与手动输入混合去重提交', as
   fireEvent.click(screen.getByRole('button', { name: '添加私聊绑定' }))
   const chipGroup = screen.getByRole('group', { name: '近期活跃对象' })
   expect(within(chipGroup).getByText('u_alice')).toBeTruthy()
-  expect(within(chipGroup).getByText('已绑·春雨')).toBeTruthy()
+  expect(within(chipGroup).getByText('已绑定春雨')).toBeTruthy()
+  expect(within(chipGroup).getByRole('button', { name: /u_alice/ }).hasAttribute('disabled')).toBe(true)
+  const ids = screen.getByLabelText(/用户 ID/)
+  fireEvent.change(ids, { target: { value: 'u_alice\nu_bob\nu_bob' } })
+  expect(screen.getByText(/已选 2 人/)).toBeTruthy()
+  fireEvent.click(screen.getByText('预览影响'))
+  expect(preview).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toContain('u_alice')
+  fireEvent.change(ids, { target: { value: '' } })
+  expect(screen.queryByRole('alert')).toBeNull()
   expect(within(chipGroup).queryByText('g_999')).toBeNull()
 
   // 快选 u_bob 后再手动追加 u_charlie
   fireEvent.click(within(chipGroup).getByRole('button', { name: /u_bob/ }))
-  const textarea = screen.getByLabelText(/对象标识（对方用户 ID）/) as HTMLTextAreaElement
+  const textarea = screen.getByLabelText(/用户 ID/) as HTMLTextAreaElement
   expect(textarea.value).toBe('u_bob')
   fireEvent.change(textarea, { target: { value: 'u_bob\nu_charlie' } })
 
@@ -127,7 +137,7 @@ test('切换实例或平台后，旧快选对象不能进入新场景的影响�
     />,
   )
   fireEvent.click(screen.getByRole('button', { name: '添加群聊绑定' }))
-  const ids = screen.getByLabelText(/对象标识（群 ID）/) as HTMLTextAreaElement
+  const ids = screen.getByLabelText(/群 ID/) as HTMLTextAreaElement
   const submit = screen.getByRole('button', { name: '预览影响' })
   fireEvent.click(screen.getByRole('button', { name: 'group0' }))
   expect(ids.value).toBe('group0')
@@ -172,7 +182,8 @@ test('私聊/群聊顶部兜底规则与顶栏查询生效人格正常可用', a
   )
 
   const privateSection = screen.getByRole('region', { name: '私聊绑定' })
-  fireEvent.click(within(privateSection).getByRole('button', { name: '配置全平台默认' }))
+  fireEvent.click(within(privateSection).getByText('默认人格'))
+  fireEvent.click(within(privateSection).getByRole('button', { name: '设置默认人格' }))
   fireEvent.click(screen.getByRole('button', { name: '预览影响' }))
   fireEvent.click(await screen.findByRole('button', { name: '确认绑定' }))
   await waitFor(() => expect(save).toHaveBeenCalledOnce())
@@ -187,10 +198,10 @@ test('私聊/群聊顶部兜底规则与顶栏查询生效人格正常可用', a
   )
 
   fireEvent.click(screen.getByRole('button', { name: '查询生效人格' }))
-  fireEvent.change(screen.getByLabelText(/对象标识/), { target: { value: 'u_1' } })
+  fireEvent.change(screen.getByLabelText(/用户 ID/), { target: { value: 'u_1' } })
   fireEvent.click(screen.getByRole('button', { name: '查询' }))
   expect(await screen.findByText(/当前生效 · 春雨/)).toBeTruthy()
   fireEvent.change(screen.getByLabelText(/绑定消息类型/), { target: { value: 'group' } })
-  expect((screen.getByLabelText(/对象标识（群 ID）/) as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText(/群 ID/) as HTMLInputElement).value).toBe('')
   expect(screen.queryByText(/当前生效 · 春雨/)).toBeNull()
 })

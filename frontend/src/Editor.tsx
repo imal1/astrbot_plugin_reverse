@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronLeft, MessageSquare, Save } from 'lucide-react'
+import { MessageSquare, Save } from 'lucide-react'
 import { Modal, count } from './ui'
 import { HistoryInit } from './History'
 import { More } from './Sharing'
@@ -11,6 +11,7 @@ import type { Draft, Persona, Snapshot, Write, Stage, Impact } from './types'
 
 type Props = {
   growth?: () => void
+  bind?: () => void
   sync?: (id: string, baseId: string | null, requireBase?: boolean) => Promise<Persona>
   removed?: () => void
   persona?: Persona
@@ -18,7 +19,6 @@ type Props = {
   scope?: string
   write?: Write
   dirty?: (v: boolean) => void
-  back?: () => void
   saved?: (id: string) => void
 }
 function config(p?: Persona): Draft {
@@ -64,7 +64,7 @@ export function Editor({
   scope = '未绑定',
   write,
   dirty,
-  back,
+  bind,
   saved,
   removed,
   growth,
@@ -79,7 +79,8 @@ export function Editor({
     [changed, setChanged] = useState(false),
     [preview, setPreview] = useState(false),
     [confirm, setConfirm] = useState(false),
-    [error, setError] = useState('')
+    [error, setError] = useState(''),
+    [invalidField, setInvalidField] = useState('')
   const [stage, selectStage] = useState<Stage>(),
     [impact, setImpact] = useState<Impact>(),
     [loading, setLoading] = useState(false)
@@ -112,10 +113,14 @@ export function Editor({
     setChanged(true)
     dirty?.(true)
     setError('')
+    setInvalidField('')
   }
   function invalid(field: string, message: string) {
+    setInvalidField(field)
     setError(message)
-    document.getElementById(field)?.focus()
+    const input = document.getElementById(field)
+    input?.focus()
+    input?.scrollIntoView({block: 'center'})
     return false
   }
   function validate(trial = false) {
@@ -167,25 +172,13 @@ export function Editor({
   }
   return (
     <>
-      <div className="backlist">
-        <button className="link" onClick={back}>
-          <ChevronLeft />
-          反差人格
-        </button>
-      </div>
-      <header className="hero">
+      <header className="hero editorHead">
         <div className="grow">
-          <h1>{draft.name || '新建反差人格'}</h1>
+          <h1>{p?.name || '新建反差人格'}</h1>
           <div className="info">
-            <span className={changed || !p ? 'tag amber' : 'tag ok'}>
-              {changed || !p ? '草稿未保存' : '已保存'}
-            </span>
-            <span>{scope}</span>
-            {p && growth && (
-              <button className="link" onClick={growth}>
-                反差养成 · {p.growth.enabled ? '已开启' : '未开启'}
-              </button>
-            )}
+            {changed && <span className="pending">有未保存的修改</span>}
+            {p && bind && <button className="link" onClick={bind}>{scope === '未绑定' ? '去绑定私聊或群聊' : scope}</button>}
+            {p && growth && <button className="link" onClick={growth}>设置养成</button>}
           </div>
         </div>
         <div className="actions od-row">
@@ -204,7 +197,7 @@ export function Editor({
             预览
           </button>
           {!history && (
-            <button className="primary" disabled={loading} onClick={() => review()}>
+            <button className="primary" disabled={loading || (!!p && !changed)} onClick={() => review()}>
               <Save />
               {loading ? '核对中…' : '保存更改'}
             </button>
@@ -212,7 +205,7 @@ export function Editor({
         </div>
       </header>
       {error && (
-        <div className="notice alert mb" role="alert">
+        <div className="notice alert mb editorError" role="alert" id="editorError" data-field={invalidField}>
           {error}
         </div>
       )}
@@ -232,8 +225,11 @@ export function Editor({
               </label>
               <input
                 id="name"
+                aria-invalid={invalidField === 'name'}
+                aria-describedby={invalidField === 'name' ? 'editorError' : undefined}
                 value={draft.name}
-                placeholder="给这份反差人格起个名字"
+                aria-required="true"
+                placeholder="例如，许知秋 · 周五的晚场"
                 onChange={(e) => change({ name: e.target.value })}
               />
             </div>
@@ -244,7 +240,10 @@ export function Editor({
               </label>
               <textarea
                 id="body"
-                placeholder="描述角色的另一面、说话方式与行为习惯…"
+                aria-invalid={invalidField === 'body'}
+                aria-describedby={invalidField === 'body' ? 'editorError' : undefined}
+                aria-required="true"
+                placeholder="写她最放得开的样子。比如，知秋平常连一句喜欢都难开口，私下却会先买好两张电影票，再问男友想不想听她和别人约会的细节。"
                 value={draft.body}
                 onChange={(e) => change({ body: e.target.value })}
               />
@@ -256,7 +255,9 @@ export function Editor({
               </label>
               <textarea
                 id="fixed"
-                placeholder="各档位都要保留的身份、称呼与边界"
+                aria-invalid={invalidField === 'fixed'}
+                aria-describedby={invalidField === 'fixed' ? 'editorError' : undefined}
+                placeholder="例如，周远是知秋相恋四年的男友。谁说「收工」，游戏就结束。"
                 value={draft.fixed_settings}
                 onChange={(e) => change({ fixed_settings: e.target.value })}
               />
@@ -346,20 +347,13 @@ export function Editor({
           )}
           {stage && (
             <p>
-              同步当前反差程度和习惯值到 {value}%，清除趋势，保留固化程度。
-              {p && impact
-                ? '完成保护从' +
-                  (p.growth.completion_active ? '已达成' : '未达成') +
-                  '变为' +
-                  (impact.completion_active ? '已达成' : '未达成') +
-                  '。'
-                : ''}
+              反差程度和习惯值都将设为 {value}%。{p && '近期变化归零，习惯牢固度不变。'}
+              {p && impact && p.growth.completion_active !== impact.completion_active && (impact.completion_active ? '调教完成，自动养成不会再回落。' : '调教完成状态将解除。')}
             </p>
           )}
           {stage && impact && <ImpactList impact={impact} personas={state?.personas ?? []} />}
           <p>
-            {scope}。
-            {scope === '未绑定' ? '保存不会改变现有对话。' : '已绑定场景从下一条消息使用新配置。'}
+            {scope === '未绑定' ? '保存后可以去绑定私聊或群聊。现有对话不受影响。' : `${scope}将${state?.settings.enabled === false ? '在重新启用反差后' : '从下一条消息起'}使用新设定。`}
           </p>
         </Modal>
       )}

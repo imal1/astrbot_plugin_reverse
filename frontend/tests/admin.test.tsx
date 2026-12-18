@@ -124,6 +124,37 @@ test('尚无已知场景也要展示删除后每条批量规则的去向，确�
   await vi.waitFor(() => expect(removed).toHaveBeenCalledOnce())
   expect(write).toHaveBeenCalledWith('persona.delete', { persona_id: 'b', impact_id: 'removal' })
 })
+test('切换评估方式后保留尚未保存的模型选择', () => {
+  const snapshot = {...state, settings: {...state.settings, eval_model_mode: 'decision', eval_model_id: 'a'}, host_meta: {...state.host_meta, decision_models: [{id:'a',name:'A'},{id:'b',name:'B'}], chat_models:[{id:'c',name:'C'}]}} as Snapshot
+  render(<SettingsPage state={snapshot} write={vi.fn()} dirty={vi.fn()} cleared={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('决策模型'), {target:{value:'b'}})
+  fireEvent.click(screen.getByRole('radio', {name:'指定聊天模型'}))
+  fireEvent.change(screen.getByLabelText('独立评估模型'), {target:{value:'c'}})
+  fireEvent.click(screen.getByRole('radio', {name:'AstrBot 决策模型'}))
+  expect((screen.getByLabelText('决策模型') as HTMLSelectElement).value).toBe('b')
+})
+
+test('设置可撤销，改回原值后取消离开提醒，保存前只列出实际变更', () => {
+  const dirty = vi.fn()
+  render(<SettingsPage state={state} write={vi.fn()} dirty={dirty} cleared={vi.fn()} />)
+  const save = screen.getByRole('button', { name: '保存设置' }) as HTMLButtonElement
+  expect(save.disabled).toBe(true)
+  const toggle = screen.getByRole('switch', { name: '启用反差' })
+  fireEvent.click(toggle)
+  expect(dirty).toHaveBeenLastCalledWith(true)
+  fireEvent.click(toggle)
+  expect(dirty).toHaveBeenLastCalledWith(false)
+  fireEvent.change(screen.getByLabelText('每隔几轮评估'), { target: { value: '8' } })
+  fireEvent.click(save)
+  const dialog = screen.getByRole('dialog')
+  expect(dialog.textContent).toContain('5 轮 → 8 轮')
+  expect(dialog.textContent).not.toContain('启用反差')
+  fireEvent.click(screen.getByText('取消'))
+  fireEvent.click(screen.getByText('撤销修改'))
+  expect(save.disabled).toBe(true)
+  expect(screen.getByDisplayValue('5')).toBeTruthy()
+})
+
 test('彻底清除先列出实际范围，取消保留', async () => {
   const write = vi.fn()
   mock({ personas: 2, bindings: 3, records: 42, caches: 1 })
@@ -144,15 +175,16 @@ test('具体决策模型失效后保留原选择并提示重选，显式改为�
   render(<SettingsPage state={snapshot} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
   const select = screen.getByLabelText('决策模型') as HTMLSelectElement
   expect(select.value).toBe('removed')
-  expect(screen.queryByText(/当前将跟随 AstrBot 默认决策模型/)).toBeNull()
+  expect(screen.queryByText(/使用 AstrBot 的默认决策模型/)).toBeNull()
   expect(screen.getByText(/已选评估模型不可用，请重新选择/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('switch', { name: '启用反差' }))
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  fireEvent.click(screen.getByRole('button', { name: '确认' }))
   expect((await screen.findByRole('alert')).textContent).toContain('请重新选择')
+  expect(document.activeElement).toBe(select)
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(write).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: '取消' }))
   fireEvent.change(select, { target: { value: '' } })
-  expect(screen.getByText(/当前将跟随 AstrBot 默认决策模型/)).toBeTruthy()
+  expect(screen.getByText(/使用 AstrBot 的默认决策模型/)).toBeTruthy()
   expect(screen.queryByText(/已选评估模型不可用/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
   fireEvent.click(screen.getByRole('button', { name: '确认' }))
@@ -162,7 +194,7 @@ test('具体决策模型失效后保留原选择并提示重选，显式改为�
   ))
 })
 
-test('插件设置支持发送报错给管理员默认关闭、记忆联动改名与评估模型 Radio 二选一', async () => {
+test('插件设置支持出错时私聊管理员默认关闭、记忆联动改名与评估模型 Radio 二选一', async () => {
   const settingsState = {
     ...state,
     settings: {
@@ -200,14 +232,14 @@ test('插件设置支持发送报错给管理员默认关闭、记忆联动改�
   expect(screen.getByText(/不修改原记忆库/)).toBeTruthy()
 
   // Issue #23：旧配置缺失 notify_admin_on_error 时默认关闭，开启后提交持久化
-  const notifySwitch = screen.getByRole('switch', { name: '发送报错给管理员' })
+  const notifySwitch = screen.getByRole('switch', { name: '出错时私聊管理员' })
   expect(notifySwitch.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(notifySwitch)
   expect(notifySwitch.getAttribute('aria-checked')).toBe('true')
 
   // 需求 5：决策模型 Radio + 选择具体决策模型并保存回显
   const decisionRadio = screen.getByRole('radio', { name: /AstrBot 决策模型/ }) as HTMLInputElement
-  const llmRadio = screen.getByRole('radio', { name: /独立 LLM/ }) as HTMLInputElement
+  const llmRadio = screen.getByRole('radio', { name: /指定聊天模型/ }) as HTMLInputElement
   expect(decisionRadio.checked).toBe(true)
   expect(llmRadio.checked).toBe(false)
   const decisionSelect = screen.getByLabelText('决策模型') as HTMLSelectElement
@@ -227,16 +259,16 @@ test('插件设置支持发送报错给管理员默认关闭、记忆联动改�
   )
   expect((screen.getByLabelText('决策模型') as HTMLSelectElement).value).toBe('dec-a')
 
-  // 切换到独立 LLM：必选具体聊天模型，未选时拦截保存，选择后保存回显
+  // 切换到指定聊天模型：必选具体聊天模型，未选时拦截保存，选择后保存回显
   fireEvent.click(llmRadio)
   expect(llmRadio.checked).toBe(true)
   const llmSelect = screen.getByLabelText('独立评估模型') as HTMLSelectElement
   expect(llmSelect.value).toBe('')
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  fireEvent.click(await screen.findByRole('button', { name: '确认' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect((await screen.findByRole('alert')).textContent).toContain('评估模型')
+  expect(document.activeElement).toBe(llmSelect)
   expect(write).toHaveBeenCalledTimes(1)
-  fireEvent.click(screen.getByRole('button', { name: '取消' }))
   fireEvent.change(llmSelect, { target: { value: 'chat-a' } })
   fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
   fireEvent.click(await screen.findByRole('button', { name: '确认' }))

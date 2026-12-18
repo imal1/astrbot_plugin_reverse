@@ -67,6 +67,31 @@ function mock() {
   vi.stubGlobal('AstrBotPluginView', { ready: async () => {}, apiPost })
   return apiPost
 }
+test('切换养成页签保留还未添加的成员 ID', () => {
+  const p = {...persona, growth:{...persona.growth, access_mode:'whitelist' as const}}
+  render(<GrowthPage sync={vi.fn()} state={{...state,host_meta:{...state.host_meta,platforms:[{platform:'qq',platform_instance_id:'one'}]}}} persona={p} write={vi.fn()} dirty={vi.fn()} open={vi.fn()} />)
+  fireEvent.click(screen.getByRole('tab',{name:'NTR 名单'}))
+  fireEvent.change(screen.getAllByLabelText('用户标识')[0],{target:{value:'123'}})
+  fireEvent.click(screen.getByRole('tab',{name:'养成规则'}))
+  fireEvent.click(screen.getByRole('tab',{name:'NTR 名单'}))
+  expect((screen.getAllByLabelText('用户标识')[0] as HTMLInputElement).value).toBe('123')
+})
+
+test('选择超出范围的档位前就能看到限制，撤销选档不提交进度', () => {
+  const dirty = vi.fn()
+  const p = { ...persona, growth: { ...persona.growth, min_degree: 20, max_degree: 95 } }
+  render(<GrowthPage sync={vi.fn()} state={state} persona={p} write={vi.fn()} dirty={dirty} open={vi.fn()} />)
+  fireEvent.click(screen.getByRole('tab', {name:'手动调整'}))
+  expect(screen.getByRole('button', {name:/换我来约/}).hasAttribute('disabled')).toBe(true)
+  const stage = screen.getByRole('button', {name:/半真半假/})
+  fireEvent.click(stage)
+  expect(screen.getByText(/我说的是戏里/)).toBeTruthy()
+  expect(dirty).toHaveBeenLastCalledWith(true)
+  fireEvent.click(screen.getByText('撤销选档'))
+  expect(dirty).toHaveBeenLastCalledWith(false)
+  expect(screen.getByText('保存档位').hasAttribute('disabled')).toBe(true)
+})
+
 test('3 个分段 Tab 聚焦单区编辑，空白名单提示与权重默认收起，分区写入不提交其他草稿', async () => {
   mock()
   const write = vi.fn().mockResolvedValue(state)
@@ -86,17 +111,17 @@ test('3 个分段 Tab 聚焦单区编辑，空白名单提示与权重默认收�
   // 顶部精简状态摘要条 + 3 个分段 Tab
   expect(screen.getByRole('region', { name: '当前养成状态摘要' })).toBeTruthy()
   const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
-  expect(tabs).toEqual(['演变与保护', '影响权·ntr配置', '手动调档与重置'])
+  expect(tabs).toEqual(['养成规则', 'NTR 名单', '手动调整'])
   fireEvent.click(screen.getByRole('button', { name: '查看运行记录' }))
   expect(viewRecords).toHaveBeenCalledOnce()
 
-  // 在「演变与保护」填写草稿后切到「影响权·ntr配置」
+  // 在「养成规则」填写草稿后切到「NTR 名单」
   fireEvent.change(screen.getByLabelText('养成引导'), { target: { value: '测试引导' } })
-  fireEvent.click(screen.getByRole('tab', { name: '影响权·ntr配置' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'NTR 名单' }))
   expect(screen.getByText(/高级设置/).closest('details')?.open).toBe(false)
-  fireEvent.change(screen.getByLabelText('影响资格'), { target: { value: 'whitelist' } })
-  expect(screen.getByText(/无人可推动/)).toBeTruthy()
-  fireEvent.click(screen.getByText('保存影响权'))
+  fireEvent.change(screen.getByLabelText('谁的聊天计入养成'), { target: { value: 'whitelist' } })
+  expect(screen.getByText(/所有人的聊天都不计入/)).toBeTruthy()
+  fireEvent.click(screen.getByText('保存成员设置'))
   fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
   await waitFor(() => expect(write).toHaveBeenCalledOnce())
   expect(write.mock.calls[0][1]).toMatchObject({
@@ -107,8 +132,8 @@ test('3 个分段 Tab 聚焦单区编辑，空白名单提示与权重默认收�
   })
   expect(write.mock.calls[0][1]).not.toHaveProperty('guide')
 
-  // 切回「演变与保护」草稿依然保留
-  fireEvent.click(screen.getByRole('tab', { name: /演变与保护/ }))
+  // 切回「养成规则」草稿依然保留
+  fireEvent.click(screen.getByRole('tab', { name: /养成规则/ }))
   expect(screen.getByDisplayValue('测试引导')).toBeTruthy()
 })
 test('影响变化后保留名单草稿，重新预览带回新的确认标识', async () => {
@@ -124,16 +149,16 @@ test('影响变化后保留名单草稿，重新预览带回新的确认标识',
       open={vi.fn()}
     />,
   )
-  fireEvent.click(screen.getByRole('tab', { name: '影响权·ntr配置' }))
-  fireEvent.change(screen.getByLabelText('影响资格'), { target: { value: 'whitelist' } })
+  fireEvent.click(screen.getByRole('tab', { name: 'NTR 名单' }))
+  fireEvent.change(screen.getByLabelText('谁的聊天计入养成'), { target: { value: 'whitelist' } })
   const save = async () => {
-    fireEvent.click(screen.getByText('保存影响权'))
+    fireEvent.click(screen.getByText('保存成员设置'))
     fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
   }
   await save()
   await screen.findByText('请重新确认')
   fireEvent.click(screen.getByText('取消'))
-  expect(screen.getByText(/无人可推动/)).toBeTruthy()
+  expect(screen.getByText(/所有人的聊天都不计入/)).toBeTruthy()
   api.mockResolvedValueOnce({
     ok: true,
     data: { impact_id: 'second', scenes: [], targets: 0, rules: 0, progress: { ...after, x: 93 } },
@@ -188,9 +213,9 @@ test.each(['impact', 'growth.update_config'])(
     render(<App />)
     fireEvent.click(await screen.findByText('养成配置', { selector: 'button' }))
     fireEvent.change(screen.getByLabelText('养成引导'), { target: { value: '未提交的引导' } })
-    fireEvent.click(screen.getByRole('tab', { name: '影响权·ntr配置' }))
-    fireEvent.change(screen.getByLabelText('影响资格'), { target: { value: 'whitelist' } })
-    fireEvent.click(screen.getByText('保存影响权'))
+    fireEvent.click(screen.getByRole('tab', { name: 'NTR 名单' }))
+    fireEvent.change(screen.getByLabelText('谁的聊天计入养成'), { target: { value: 'whitelist' } })
+    fireEvent.click(screen.getByText('保存成员设置'))
     const confirm = () => screen.findByRole('button', { name: '确认保存' })
     if (at !== 'impact') fireEvent.click(await confirm())
     fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并重新预览' }))
@@ -200,7 +225,7 @@ test.each(['impact', 'growth.update_config'])(
     expect(screen.getByText('93.12%')).toBeTruthy()
     expect(screen.getByText(/人格配置已变更/)).toBeTruthy()
     fireEvent.click(retry)
-    await screen.findByText('操作已成功保存')
+    await screen.findByText('养成设置已保存')
     expect(writes().at(-1)?.[1]).toMatchObject({
       version: 4,
       payload: {
@@ -212,7 +237,7 @@ test.each(['impact', 'growth.update_config'])(
       },
     })
     expect(writes().at(-1)?.[1].payload).not.toHaveProperty('guide')
-    fireEvent.click(screen.getByRole('tab', { name: /演变与保护/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /养成规则/ }))
     expect(screen.getByDisplayValue('未提交的引导')).toBeTruthy()
     expect(screen.getByDisplayValue('困难')).toBeTruthy()
     fireEvent.click(screen.getByText('运行记录'))
@@ -240,7 +265,7 @@ test('确认时进度越界可同步后调整范围，不能跳过校验重试�
     />,
   )
   fireEvent.change(screen.getByLabelText('上限 %'), { target: { value: '93' } })
-  fireEvent.click(screen.getByText('保存演变与保护'))
+  fireEvent.click(screen.getByText('保存养成规则'))
   fireEvent.click(await screen.findByRole('button', { name: '确认保存' }))
   fireEvent.click(await screen.findByRole('button', { name: '同步进度并调整范围' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -276,7 +301,7 @@ test('养成页同步时若服务端已改为独立人格仍拒绝覆盖并保�
   render(<App />)
   fireEvent.click(await screen.findByText('养成配置', { selector: 'button' }))
   fireEvent.change(screen.getByLabelText('养成引导'), { target: { value: '保留养成草稿' } })
-  fireEvent.click(screen.getByText('保存演变与保护'))
+  fireEvent.click(screen.getByText('保存养成规则'))
   fireEvent.click(await screen.findByRole('button', { name: '同步最新数据并重新预览' }))
   await screen.findByText('人格或基础人格已不可用。草稿已保留，请核对后再试。')
   fireEvent.click(screen.getByText('取消'))

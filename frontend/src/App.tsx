@@ -1,17 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  BookOpen,
-  ChevronRight,
-  Drama,
-  Menu,
-  Network,
-  Settings2,
-  Sprout,
-  ChartNoAxesCombined,
-  Plus,
-  X,
-  RefreshCw,
-} from 'lucide-react'
+import { BookOpen, Drama, Network, Settings2, Sprout, ChartNoAxesCombined, Plus, RefreshCw } from 'lucide-react'
 import logo from '../../logo.png'
 import { request, failure } from './lib/bridge'
 import { GrowthPage } from './Growth'
@@ -31,6 +19,23 @@ const pages = [
   ['运行记录', ChartNoAxesCombined],
   ['插件设置', Settings2],
 ] as const
+const feedback: Record<string, string> = {
+  'persona.create': '人格已创建',
+  'persona.update': '人格已保存',
+  'persona.import': '人格已导入',
+  'persona.duplicate': '已创建副本',
+  'persona.delete': '人格已删除',
+  'memory.history_init_confirm': '已按建议进度创建人格',
+  'binding.upsert': '绑定已保存',
+  'binding.delete': '已解除绑定',
+  'growth.update_config': '养成设置已保存',
+  'growth.set_stage': '档位已更新',
+  'growth.reset': '已重置养成进度',
+  'settings.update': '设置已保存',
+  'data.clear_all': '反差数据已清除',
+  'fusion.clear': '融合缓存已清除',
+  'fusion.rebuild': '已处理融合请求，请查看结果',
+}
 export function App() {
   const [state, setState] = useState<Snapshot>(),
     [error, setError] = useState(''),
@@ -41,7 +46,6 @@ export function App() {
     [editing, setEditing] = useState(false),
     [dirty, setDirty] = useState(false),
     [guide, setGuide] = useState(false),
-    [drawer, setDrawer] = useState(false),
     [leave, setLeave] = useState<() => void>(),
     [revision, setRevision] = useState(0)
   const [importing, upload] = useState(false)
@@ -60,6 +64,7 @@ export function App() {
       if (ticket !== snapshotRequest.current) return
       setDirty(false)
       setState(result)
+      if (state) setNotice('已刷新')
       setRevision((n) => n + 1)
     } catch (e) {
       if (ticket === snapshotRequest.current) setError(failure(e))
@@ -91,7 +96,7 @@ export function App() {
   }, [])
   useEffect(() => {
     if (!notice) return
-    const token = setTimeout(() => setNotice(''), 3500)
+    const token = setTimeout(() => setNotice(''), 3000)
     return () => clearTimeout(token)
   }, [notice])
   useEffect(() => {
@@ -112,7 +117,7 @@ export function App() {
     try {
       const result = await request<Snapshot>(action, payload, state.version, attempt.current.id)
       setState(result)
-      setNotice('操作已成功保存')
+      setNotice(feedback[action] ?? '已保存')
       attempt.current = { key: '', id: '' }
       return result
     } finally {
@@ -131,9 +136,7 @@ export function App() {
     if (next === 3) setRecordsTab(nextRecordsTab ?? 'progress')
     setId(selected)
     setEditing(edit)
-    setDrawer(false)
     setDirty(false)
-    setNotice('')
     window.scrollTo(0, 0)
   }
   function open(selected: string) {
@@ -145,231 +148,118 @@ export function App() {
         {error ? (
           <>
             <p role="alert">{error}</p>
-            <button className="primary" onClick={load}>
-              重试
-            </button>
+            <button className="primary" onClick={load}>重试</button>
           </>
-        ) : (
-          '正在连接 AstrBot…'
-        )}
+        ) : '正在连接 AstrBot…'}
       </div>
     )
   const selected = state.personas.find((p) => p.id === id)
   const current = selected ?? state.personas[0]
   function saved(next: string) {
     upload(false)
-    setEditing(true)
-    setId(next)
-    setDirty(false)
-    setRevision((v) => v + 1)
-    window.scrollTo(0, 0)
+    go(0, next, true)
   }
   const status = serviceStatusOf(state)
-  const navigation = (
-    <>
-      <div className="brand">
-        <img src={logo} alt="" />
-        <b>
-          反差<em>Reverse</em>
-        </b>
-        <button className="mobile ic" aria-label="关闭导航" onClick={() => setDrawer(false)}>
-          <X />
-        </button>
-      </div>
-      <nav>
-        {pages.map(([name, Icon], i) => (
-          <button className={page === i ? 'active' : ''} key={name} onClick={() => guard(() => go(i))}>
-            <Icon />
-            {name}
-          </button>
-        ))}
-      </nav>
-      <div className="listhead od-row">
-        人格快捷切换
-        <button aria-label="新建人格" className="ic end" onClick={() => open('')}>
-          <Plus />
-        </button>
-      </div>
-      <div className="personas">
-        {state.personas.map((p) => (
-          <button className={id === p.id ? 'current' : ''} key={p.id} onClick={() => open(p.id)}>
-            <span className="avatar">{[...p.name][0]}</span>
-            <span className="od-truncate">{p.name}</span>
-          </button>
-        ))}
-      </div>
-      <div className="railfoot">
-        <svg className="wave" viewBox="0 0 230 50" aria-hidden="true">
-          <path d="M0 22 Q60 0 124 28 T230 14V50H0" fill="#eef4ff" />
-          <path d="M0 32 Q64 54 134 26 T230 33V50H0" fill="#f8fbff" />
-        </svg>
-        <button className="service" onClick={() => guard(() => go(3, id, false, 'diagnostics'))}>
-          <i className={'dot ' + (status === '服务正常' ? 'on' : status === '待配置' ? 'amber' : 'red')} />
-          {status}
-          <ChevronRight className="end" />
-        </button>
-      </div>
-    </>
-  )
   return (
-    <div className={drawer ? 'drawer' : ''}>
-      <aside id="rail">{navigation}</aside>
-      {drawer && <div id="mask" onClick={() => setDrawer(false)} />}
-      <main className="main" inert={drawer}>
-        <header className="head od-row">
-          <button className="ic mobile" aria-label="打开导航" onClick={() => setDrawer(true)}>
-            <Menu />
-          </button>
-          <div className="crumb od-row grow">
-            <span>反差</span>
-            <ChevronRight />
-            <button className="link" onClick={() => guard(() => go(page))}>
-              {pages[page][0]}
+    <>
+      <header id="rail">
+        <div className="topbar">
+          <div className="brand"><img src={logo} alt="" />反差</div>
+          <nav aria-label="主导航">
+            {pages.map(([name, Icon], i) => (
+              <button key={name} aria-current={page === i ? 'page' : undefined}
+                onClick={() => { if (page !== i || editing) guard(() => go(i)) }}>
+                <Icon />{name}
+              </button>
+            ))}
+          </nav>
+          <div className="tools end od-row">
+            <button className="service" title="查看运行诊断" onClick={() => guard(() => go(3, id, false, 'diagnostics'))}>
+              <i className={'dot ' + (status === '服务正常' ? 'on' : status === '待配置' ? 'amber' : status === '运行异常' ? 'red' : '')} />
+              {status}
             </button>
-            {editing && (
-              <>
-                <ChevronRight />
-                <span className="od-truncate">{selected?.name || '新建'}</span>
-              </>
+            <button className="ic" aria-label="刷新数据" title="刷新数据" onClick={() => guard(() => void load())}><RefreshCw /></button>
+            <button className="ic" aria-label="使用指南" title="使用指南" onClick={() => setGuide(true)}><BookOpen /></button>
+          </div>
+        </div>
+      </header>
+      <main className="desk" key={revision}>
+        {error && <p className="notice alert mb" role="alert">{error}</p>}
+        {!state.settings.enabled && (
+          <p className="notice alert mb">反差已停用。所有对话暂时使用 AstrBot 原有的人格，绑定和进度已保留。</p>
+        )}
+        {page === 0 && (editing ? (
+          <>
+            <div className="backlist od-row">
+              <button className="link" onClick={() => guard(() => go(0))}>返回人格列表</button>
+              {state.personas.length > 0 && (
+                <select className="auto end" aria-label="切换人格" value={id} onChange={(e) => open(e.target.value)}>
+                  {!selected && <option value="">新建人格</option>}
+                  {state.personas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              )}
+              <button aria-label="新建人格" title="新建人格" className="ic" onClick={() => open('')}><Plus /></button>
+            </div>
+            <Editor
+              key={id} sync={syncGrowth} state={state} persona={selected}
+              scope={range(state.bindings, id)} dirty={trackDraft} write={write} saved={saved}
+              growth={() => guard(() => go(2, id))} bind={() => guard(() => go(1, id))}
+              removed={() => go(0, '')}
+            />
+          </>
+        ) : (
+          <Overview state={state} open={open} bind={(value) => go(1, value)} upload={() => upload(true)} />
+        ))}
+        {page === 1 && (
+          <Bindings personas={state.personas} bindings={state.bindings} knownScenes={state.known_scenes}
+            platforms={state.host_meta.platforms} enabled={state.settings.enabled} selected={selected?.id}
+            createPersona={() => open('')} save={write} />
+        )}
+        {page === 2 && (
+          <div className="adminStack">
+            <header className="hero">
+              <div className="grow">
+                <h1>{pages[2][0]}</h1>
+                {current && <p className="sub">{range(state.bindings, current.id)}{state.bindings.some(b => b.persona_id === current.id) && ' · 这些对话共用一份进度'}</p>}
+              </div>
+              {current && (
+                <label className="field">反差人格
+                  <select value={current.id} onChange={(e) => {
+                    const value = e.target.value
+                    guard(() => go(2, value))
+                  }}>
+                    {state.personas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+              )}
+            </header>
+            {!current ? (
+              <section className="card empty">
+                <h3>先创建一份反差人格</h3>
+                <p>创建时选好基础人格，就可以在这里设置角色怎样随聊天改变。</p>
+                <button className="primary" onClick={() => open('')}>新建反差人格</button>
+              </section>
+            ) : (
+              <GrowthPage key={current.id} state={state} persona={current} sync={syncGrowth} write={write}
+                dirty={trackDraft} open={open} viewRecords={() => guard(() => go(3, current.id, false, 'progress'))} />
             )}
           </div>
-          <button className="quiet" aria-label="使用指南" onClick={() => setGuide(true)}>
-            <BookOpen />
-            <span className="guideLabel">使用指南</span>
-          </button>
-          <button className="ic" aria-label="刷新数据" onClick={() => guard(() => void load())}>
-            <RefreshCw />
-          </button>
-          <span className="sep" />
-          <span className="user">管</span>
-          <span className="admin">管理员</span>
-        </header>
-        <div className="desk" key={revision}>
-          {error && (
-            <p className="notice alert mb" role="alert">
-              {error}
-            </p>
-          )}
-          {!state.settings.enabled && (
-            <p className="notice alert mb">插件已停用，保留原配置，当前使用 AstrBot 原生人格。</p>
-          )}
-          {page === 0 &&
-            (editing ? (
-              <Editor
-                key={id}
-                sync={syncGrowth}
-                state={state}
-                persona={selected}
-                scope={range(state.bindings, id)}
-                back={() => guard(() => go(0))}
-                dirty={trackDraft}
-                write={write}
-                saved={saved}
-                growth={() => guard(() => go(2, id))}
-                removed={() => go(0, '')}
-              />
-            ) : (
-              <Overview state={state} open={open} upload={() => upload(true)} />
-            ))}
-          {page === 1 && (
-            <Bindings
-              personas={state.personas}
-              bindings={state.bindings}
-              knownScenes={state.known_scenes}
-              platforms={state.host_meta.platforms}
-              enabled={state.settings.enabled}
-              selected={selected?.id}
-              save={write}
-            />
-          )}
-          {page === 2 && (
-            <div className="adminStack">
-              <header className="hero">
-                <div className="grow">
-                  <h1>{pages[2][0]}</h1>
-                  <p className="sub">
-                    {current ? range(state.bindings, current.id) : '还没有反差人格'} ·
-                    每份人格共享一组进度
-                  </p>
-                </div>
-                {current && (
-                  <label className="field">
-                    反差人格
-                    <select
-                      value={current.id}
-                      onChange={(e) => {
-                        const value = e.target.value
-                        guard(() => go(2, value))
-                      }}
-                    >
-                      {state.personas.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </header>
-              {!current ? (
-                <section className="card empty">
-                  <button className="primary" onClick={() => open('')}>
-                    新建反差人格
-                  </button>
-                </section>
-              ) : (
-                <GrowthPage
-                  key={current.id}
-                  state={state}
-                  persona={current}
-                  sync={syncGrowth}
-                  write={write}
-                  dirty={trackDraft}
-                  open={open}
-                  viewRecords={() => guard(() => go(3, current.id, false, 'progress'))}
-                />
-              )}
-            </div>
-          )}
-          {page === 3 && (
-            <RecordsPage
-              state={state}
-              persona={current}
-              tab={recordsTab}
-              setTab={setRecordsTab}
-              selectPersona={(value) => guard(() => go(3, value, false, recordsTab))}
-              open={open}
-              write={write}
-            />
-          )}
-          {page === 4 && (
-            <SettingsPage state={state} write={write} dirty={trackDraft} cleared={() => go(0, '')} />
-          )}
-          {importing && (
-            <ImportDialog state={state} write={write} close={() => upload(false)} saved={saved} />
-          )}
-        </div>
+        )}
+        {page === 3 && (
+          <RecordsPage state={state} persona={current} tab={recordsTab} setTab={setRecordsTab}
+            selectPersona={(value) => guard(() => go(3, value, false, recordsTab))} open={open} write={write} />
+        )}
+        {page === 4 && <SettingsPage state={state} write={write} dirty={trackDraft} cleared={() => go(0, '')} />}
+        {importing && <ImportDialog state={state} write={write} close={() => upload(false)} saved={saved} />}
       </main>
       {guide && <GuideDrawer page={page} close={() => setGuide(false)} />}
       {leave && (
-        <Modal
-          title="离开未保存的草稿？"
-          label="放弃更改"
-          danger
-          close={() => setLeave(undefined)}
-          confirm={async () => {
-            setLeave(undefined)
-            leave()
-          }}
-        >
-          离开会丢失本页尚未保存的修改。取消可继续编辑。
+        <Modal title="放弃未保存的修改？" label="放弃更改" danger close={() => setLeave(undefined)}
+          confirm={async () => { setLeave(undefined); leave() }}>
+          这页还有修改没保存。要继续编辑，请选「取消」。
         </Modal>
       )}
-      {notice && (
-        <div className="toast" role="status">
-          {notice}
-        </div>
-      )}
-    </div>
+      {notice && <div className="toast" role="status">{notice}</div>}
+    </>
   )
 }

@@ -11,6 +11,20 @@ def admin(user="admin", group=""):
     return e
 
 
+async def test_command_hints_are_actionable_and_private(api, call):
+    e = admin()
+    assert "/reverse list" in await execute(api, e, "bind 未知名字")
+    assert "/reverse bind" in await execute(api, e, "help")
+    await call("persona.create", {"name": "阿澈", "body": "测试"})
+    group = admin(group="123")
+    assert "/reverse pending" not in await execute(api, group, "status")
+    assert "/reverse pending" in await execute(api, group, "bind 阿澈")
+    token = (await execute(api, e, "pending")).split()[-1]
+    reply = await execute(api, e, "confirm " + token)
+    assert "绑定成功" in reply and "下一条消息" in reply
+    assert "阿澈" not in await execute(api, group, "status")
+
+
 async def test_private_admin(api, call):
     p = (await call("persona.create", {"name": "只读名", "body": "不可见正文"}))[
         "data"

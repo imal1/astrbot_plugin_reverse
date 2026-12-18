@@ -49,11 +49,11 @@ export function HistoryInit({
     state.settings.memory_linkage_enabled && source?.status === 'available' && !!source.scopes?.length
   return (
     <fieldset disabled={loading} className="od-stack g16">
-      <small>只读评估本次授权的历史，确认后同一人格未来的绑定场景共享建议进度。</small>
+      <small>根据你授权的记忆估算起始进度。确认后，所有使用这份人格的对话会共用该进度。</small>
       {!enabled ? (
         <div className="notice alert">
           {source ? source.name + ' · ' + sourceStatus[source.status] : '未选择可用来源'}
-          。请在设置中开启记忆联动并检查历史授权范围，或取消勾选后普通创建。
+          。请先在「插件设置」开启记忆联动并检查授权，或取消勾选，直接创建人格。
         </div>
       ) : (
         <>
@@ -106,8 +106,7 @@ export function HistoryInit({
           </b>
           <Metrics value={result.progress} />
           <p>
-            完成保护{result.completion_active ? '将生效' : '未达成'}
-            。按建议的四项数值创建，不同步手动档位。初始不绑定，未来所有绑定共享该进度。
+            {result.completion_active && '初始习惯值已达到「调教完成」的目标。'}确认后按以上进度创建人格，绑定后才会用于聊天。
           </p>
         </Modal>
       )}

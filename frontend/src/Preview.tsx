@@ -51,16 +51,16 @@ export function Preview({
     }
   }
   function switchStage(k: Stage | '') {
-    clear()
+    clear(text)
     select(k)
     setResult(undefined)
     if (tab === '融合结果') void load(k)
   }
-  function clear() {
+  function clear(unsent = '') {
     sequence.current++
+    setText(unsent)
     setBusy(false)
     setMessages([])
-    setText('')
     setPending('')
     setError('')
   }
@@ -98,6 +98,7 @@ export function Preview({
             {['试聊预览', '融合结果', '原文对照'].map((t) => (
               <button
                 key={t}
+                aria-pressed={t === tab}
                 className={t === tab ? 'sel' : ''}
                 onClick={() => {
                   setTab(t)
@@ -126,14 +127,14 @@ export function Preview({
             <span>独立使用反差人格</span>
           )}
           {tab === '试聊预览' && (
-            <button className="quiet end" onClick={clear}>
+            <button className="quiet end" disabled={!pending && !messages.length} onClick={() => clear()}>
               <Trash2 />
               清空试聊
             </button>
           )}
           {tab === '融合结果' && (
             <button disabled={!!pending || busy} className="quiet end" onClick={() => void load()}>
-              重新融合
+              {draft.base_persona_id ? '重新融合' : '刷新预览'}
             </button>
           )}
         </div>
@@ -149,8 +150,10 @@ export function Preview({
         )}
         {tab === '原文对照' ? (
           <div className="pad compare">
-            <h3>基础人格 · {base?.name ?? (draft.base_persona_id ? '不可用' : '未引用')}</h3>
-            <p className="raw">{base?.body}</p>
+            {draft.base_persona_id && <>
+              <h3>基础人格 · {base?.name ?? '不可用'}</h3>
+              {base && <p className="raw">{base.body}</p>}
+            </>}
             <h3>反差人格</h3>
             <p className="raw">{draft.body}</p>
             <h3>固定设定</h3>
@@ -193,7 +196,10 @@ export function Preview({
               <ConversationContent className="od-stack pad g16">
                 {!messages.length && !pending && (
                   <div className="empty">
-                    <h3>试试当前草稿</h3>发送一条消息，看看角色会怎么回应。
+                    <h3>和{draft.name || '这个角色'}聊两句</h3>
+                    {draft.base_persona_id && <p>{stages[stage || stageOf(value)][2]}。</p>}
+                    <p>试聊会调用聊天模型，可能产生费用。</p>
+                    {draft.base_persona_id && <p>换档后会重新开始，没发出的文字会保留。</p>}
                   </div>
                 )}
                 {[...messages, ...(pending ? [{ user: pending, assistant: '正在回复…' }] : [])].map(

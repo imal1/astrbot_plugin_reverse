@@ -15,7 +15,10 @@ def plan(state, scene, op, arg):
     if op == "bind":
         matches = [p for p in state["personas"] if arg in (p["id"], p["name"])]
         if len(matches) != 1:
-            raise Invalid("persona_id", "无法唯一匹配，请用 list 查询人格标识。")
+            raise Invalid(
+                "persona_id",
+                "没找到唯一的人格。发 /reverse list 查看名称和 ID，再用 /reverse bind 人格ID 绑定。",
+            )
         payload = dict(scene, scope="target", persona_id=matches[0]["id"])
         if rule:
             payload.update(id=rule["id"], label=rule["label"])
@@ -97,19 +100,20 @@ async def execute(service, event, line):
     pending = service.pending
     if owner in pending and pending[owner][0] <= monotonic():
         pending.pop(owner)
-    private = "请在管理员私聊使用 /reverse pending 查看待确认操作，或前往管理页。"
+    private = "\n请用同一账号私聊机器人，发送 /reverse pending 查看并确认。"
+    failed = "\n这次没有提交。请在管理页检查绑定和人格设置。"
     if op in ("bind", "unbind", "reset", "refresh"):
         pending.pop(owner, None)
         try:
             action, payload = plan(state, scene, op, arg)
         except Invalid as exc:
-            return status + private if group else str(exc)
+            return status + failed if group else str(exc)
         result = await service.dispatch(
             service.host.admin,
             {"action": "impact", "payload": {"action": action, "payload": payload}},
         )
         if not result["ok"]:
-            return status + private if group else result["error"]["message"]
+            return status + failed if group else result["error"]["message"]
         impact = result["data"]
         token = secrets.token_hex(6)
         message = (
@@ -125,7 +129,7 @@ async def execute(service, event, line):
         pending[owner] = monotonic() + 120, token, message, command
         return status + private if group else message
     if group:
-        return status + (private if op else "")
+        return status + ("\n详情和确认操作请私聊机器人。" if op else "")
     if op == "list":
         return (
             "\n".join(f"{p['name']} · {p['id']}" for p in state["personas"])
@@ -136,7 +140,9 @@ async def execute(service, event, line):
             return status
         p = find(state["personas"], pid)
         g = p["growth"]
-        return status + p["name"] + (f" {progress_text(g)}。" if op else "")
+        return f"当前私聊使用「{p['name']}」。" + (
+            f"\n{progress_text(g)}。" if op else ""
+        )
     if op == "cancel":
         pending.pop(owner, None)
         return "已取消。"
@@ -156,5 +162,19 @@ async def execute(service, event, line):
             p = find(result["data"]["personas"], command["payload"]["persona_id"])
             if p["fusion_cache"]["last_error"]:
                 return "刷新失败，请检查管理页诊断。"
-        return "操作成功。"
-    return "可用操作 list、bind 人格标识、unbind、status、reset、refresh。"
+        return {
+            "binding.upsert": "绑定成功。下一条消息开始使用新的人格。",
+            "binding.delete": "解绑成功。若有默认规则，下一条消息会按默认规则选择人格。",
+            "growth.reset": "重置成功。使用这份人格的对话共用重置后的进度。",
+            "fusion.rebuild": "刷新成功。",
+        }[command["action"]]
+    return (
+        "/reverse list　查看人格名称和 ID\n"
+        "/reverse bind 人格名称　绑定当前对话\n"
+        "/reverse unbind　解除单独绑定\n"
+        "/reverse status　查看养成进度\n"
+        "/reverse reset　重置养成进度\n"
+        "/reverse refresh　重新融合\n"
+        "/reverse pending　查看待确认操作\n"
+        "/reverse cancel　取消操作"
+    )

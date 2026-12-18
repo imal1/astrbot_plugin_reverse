@@ -15,6 +15,30 @@ export const empty = {
   settings: { enabled: true },
   diagnostics: [],
 }
+test('指定评估模型失效时服务状态为待配置', async () => {
+  vi.stubGlobal('AstrBotPluginView',{ready:async()=>{},apiPost:async()=>({ok:true,data:{...empty, settings:{...empty.settings,eval_model_mode:'decision',eval_model_id:'missing'},host_meta:{...empty.host_meta,chat_models:[{id:'m',name:'模型'}]}}})})
+  vi.stubGlobal('scrollTo',vi.fn())
+  render(<App />)
+  expect(await screen.findByText('待配置')).toBeTruthy()
+})
+
+test('首次打开只展示创建入口，绑定页能直接返回新建，重复点当前页不会丢草稿', async () => {
+  vi.stubGlobal('AstrBotPluginView', { apiPost: async () => ({ ok: true, data: empty }), ready: async () => {} })
+  vi.stubGlobal('scrollTo', vi.fn())
+  render(<App />)
+  await screen.findByText('新建反差人格')
+  expect(screen.queryByText('已绑定')).toBeNull()
+  fireEvent.click(screen.getByText('场景绑定'))
+  expect(screen.queryByText('添加私聊绑定')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '新建反差人格' }))
+  expect(screen.getByLabelText(/人格名称/)).toBeTruthy()
+  fireEvent.click(screen.getByText('插件设置'))
+  fireEvent.click(screen.getByRole('switch', { name: '启用反差' }))
+  fireEvent.click(document.querySelector('nav [aria-current="page"]')!)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('switch', { name: '启用反差' }).getAttribute('aria-checked')).toBe('false')
+})
+
 test('导航保护草稿，冲突保留输入且提交原始版本，重复点击不重复保存', async () => {
   const apiPost = vi
     .fn()
@@ -85,7 +109,7 @@ test('同页放弃更改会丢弃表单，再次输入后恢复离开确认', as
   expect(screen.getByText('放弃更改')).toBeTruthy()
 })
 
-test('左侧主导航为 5 个大 Tab，服务状态入口直达运行记录的运行诊断与融合缓存', async () => {
+test('主导航保留五个入口，点击服务状态直达运行诊断', async () => {
   const withDiag = {
     ...empty,
     diagnostics: [{ status: 'error', message: '检测到兼容异常' }],
@@ -153,23 +177,23 @@ test('左侧主导航为 5 个大 Tab，服务状态入口直达运行记录的�
   const navButtons = Array.from(document.querySelectorAll('#rail nav button')).map((b) => b.textContent)
   expect(navButtons).toEqual(['反差人格', '场景绑定', '养成配置', '运行记录', '插件设置'])
 
-  // 点击侧边栏服务状态直达运行诊断与融合缓存
+  // 点击侧边栏服务状态直达运行诊断
   fireEvent.click(document.querySelector('#rail .service')!)
-  const diagTab = screen.getByRole('tab', { name: /运行诊断与融合缓存/ })
+  const diagTab = screen.getByRole('tab', { name: /运行诊断/ })
   expect(diagTab.getAttribute('aria-selected')).toBe('true')
   expect(screen.getByText('检测到兼容异常')).toBeTruthy()
   expect(screen.getByRole('heading', { name: '融合缓存' })).toBeTruthy()
 
-  // 切回养成进度与曲线可见 4 项共同进度指标与曲线区
-  fireEvent.click(screen.getByRole('tab', { name: '养成进度与曲线' }))
+  // 切回养成记录可见 4 项共同进度指标与曲线区
+  fireEvent.click(screen.getByRole('tab', { name: '养成记录' }))
   expect(screen.getByText('65%')).toBeTruthy()
   expect(screen.getByText('习惯值')).toBeTruthy()
-  expect(screen.getByText('固化程度')).toBeTruthy()
-  expect(screen.getByText('变化趋势')).toBeTruthy()
+  expect(screen.getByText('习惯牢固度')).toBeTruthy()
+  expect(screen.getByText('近期变化')).toBeTruthy()
   expect(await screen.findByText('共同进度曲线')).toBeTruthy()
 })
 
-test('零人格时点击服务状态仍可直达运行诊断与融合缓存', async () => {
+test('零人格时点击服务状态仍可直达运行诊断', async () => {
   const apiPost = vi.fn().mockResolvedValue({
     ok: true,
     data: { ...empty, diagnostics: [{ status: 'error', message: '尚未配置聊天模型' }] },
@@ -180,7 +204,7 @@ test('零人格时点击服务状态仍可直达运行诊断与融合缓存', as
 
   await screen.findByRole('button', { name: '插件设置' })
   fireEvent.click(document.querySelector('#rail .service')!)
-  expect(screen.getByRole('tab', { name: /运行诊断与融合缓存/ }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByRole('tab', { name: /运行诊断/ }).getAttribute('aria-selected')).toBe('true')
   expect(screen.getByText('尚未配置聊天模型')).toBeTruthy()
   expect(screen.getByRole('heading', { name: '融合缓存' })).toBeTruthy()
 })

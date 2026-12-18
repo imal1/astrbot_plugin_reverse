@@ -3,12 +3,12 @@ import { Plus, Trash2 } from 'lucide-react'
 import type { Draft, Base, Stage, Persona, Write } from './types'
 import { count, Modal, percent } from './ui'
 export const stages = {
-  subtle: ['若隐若现', 10, '偶尔流露另一面'],
-  emerging: ['初露端倪', 30, '特定话题明显变化'],
-  half_hidden: ['半遮半掩', 50, '两种性格交织'],
-  revealing: ['渐露本性', 70, '反差主导，保留熟悉习惯'],
-  unmasked: ['原形毕露', 90, '极少表现基础特征'],
-  full: ['彻底反差', 100, '完整使用反差正文'],
+  subtle: ['偷偷想过', 10, '偶尔说漏一句', '想过。就那么一下。'],
+  emerging: ['试探口风', 30, '碰到在意的话题，忍不住多问一句', '要是我真去了，你会吃醋吗？'],
+  half_hidden: ['半真半假', 50, '说了真心话，又找个借口圆回来', '下回还穿这件吧。我说的是戏里。'],
+  revealing: ['坦白心动', 70, '还会害羞，已经肯说实话了', '他进门的时候，我是真有点心动。'],
+  unmasked: ['盼着下次', 90, '不用人问，自己就会再提起', '留着吧。我还盼着下次呢。'],
+  full: ['换我来约', 100, '由自己开口，只用反差正文', '你在家削苹果。皮削长点儿，今晚我要讲的可多了。'],
 } as const
 const keys = Object.keys(stages) as Stage[]
 export function stageOf(x: number) {
@@ -22,12 +22,12 @@ const status = {
   failed: '融合失败',
   degraded: '临时降级',
 }
-export function StageOptions() {
+export function StageOptions({ persona }: { persona?: Persona }) {
   return (
     <>
       {keys.map((k) => (
-        <option value={k} key={k}>
-          {stages[k][0]} · {stages[k][1]}% · {stages[k][2]}
+        <option value={k} key={k} disabled={!!persona && (stages[k][1] < persona.growth.min_degree || stages[k][1] > persona.growth.max_degree)}>
+          {stages[k][1]}% · {stages[k][0]} · {stages[k][2]}
         </option>
       ))}
     </>
@@ -46,7 +46,7 @@ export function Cache({ persona: p, write }: { persona: Persona; write?: Write }
         {c.fused_x != null && <small>生成时 {percent(c.fused_x)}</small>}
       </div>
       {c.last_error && <span className="err">{c.last_error.message}</span>}
-      {write && (
+      {write && p.base_persona_id && (
         <div className="od-row wrap">
           <button className="link" onClick={() => select('fusion.rebuild')}>
             重新融合
@@ -105,7 +105,7 @@ export function Fusion({
   return (
     <section className="card">
       <div className="bar">
-        <h2>基础人格与对话示例</h2>
+        <h2>人格融合</h2>
       </div>
       <div className="editorbody">
         <div className="field">
@@ -120,7 +120,7 @@ export function Fusion({
               change({ base_persona_id: e.target.value || null })
             }}
           >
-            <option value="">不引用 · 独立使用</option>
+            <option value="">独立使用这份人格</option>
             {!base && d.base_persona_id && (
               <option value={d.base_persona_id}>引用失效，请重新选择</option>
             )}
@@ -130,6 +130,7 @@ export function Fusion({
               </option>
             ))}
           </select>
+          {!d.base_persona_id && <small>想让角色慢慢改变，可以选一份 AstrBot 人格作为起点。</small>}
         </div>
         {d.base_persona_id ? (
           <>
@@ -161,12 +162,12 @@ export function Fusion({
                   <option value="">
                     {p ? '保留当前' : '默认'} · {stages[stageOf(x)][0]} · {percent(x)}
                   </option>
-                  <StageOptions />
+                  <StageOptions persona={p} />
                 </select>
-                <small>{stages[stage || stageOf(x)][2]}。主动保存档位会同步习惯值并清除趋势。</small>
+                <small>{p && stage ? '保存后习惯值也会调到这个档位，近期变化归零。' : !p ? '想看她慢慢改变，先选 10%。默认 100% 会直接使用反差正文。' : '不换档就会保留当前进度。'}</small>
               </div>
             )}
-            {p?.base_persona_id && <Cache persona={p} write={write} />}
+            {p?.base_persona_id && <details><summary>已保存的融合结果</summary><Cache persona={p} write={write} /></details>}
             <div className="field">
               <label htmlFor="mode">示例来源</label>
               <select
@@ -202,9 +203,7 @@ export function Fusion({
               <option value="follow_persona">使用自身示例</option>
               <option value="disabled">{modes.disabled}</option>
             </select>
-            <div className="notice">
-              独立使用反差人格正文。{p?.base_persona_id && '取消引用后停止养成，保留进度。'}
-            </div>
+            {p?.base_persona_id && <small className="pending">取消基础人格后会暂停养成，已有进度保留。</small>}
           </div>
         )}
         {d.example_mode === 'disabled' && (
@@ -221,9 +220,9 @@ export function Fusion({
             添加问答
           </button>
         </div>
-        <small>只选取完整问答，不提取正文台词。样本有限时比例可能近似，实际来源见预览。</small>
+        <small>写一两句角色常说的话，帮它把握语气。正文里的台词不受这里的设置影响。</small>
         {d.examples.map((pair, i) => (
-          <div className="field" key={i}>
+          <div className="field example" key={i}>
             <button
               className="link end"
               onClick={() => change({ examples: d.examples.filter((_, j) => j !== i) })}
@@ -235,7 +234,7 @@ export function Fusion({
               <textarea
                 key={key}
                 aria-label={(key === 'user' ? '用户 ' : '助手 ') + (i + 1)}
-                placeholder={key === 'user' ? '用户提问' : '助手回复'}
+                placeholder={key === 'user' ? '对方说了什么？比如，两张票，那我坐哪儿？' : '她怎么接话？比如，你在家削苹果。'}
                 id={key + i}
                 value={pair[key]}
                 onChange={(e) =>

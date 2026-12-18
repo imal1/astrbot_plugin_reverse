@@ -1,7 +1,7 @@
 name: astrbot_plugin_reverse
 author: imal1
 version: "1.1.0"
-desc: 独立配置反差人格，按私聊与整群绑定，支持融合、试聊与共享养成。
+desc: 从「我就问问」到「这回换我来约」。给同一个角色写下私下的另一面，指定在哪些对话里流露、谁能影响养成。
 views:
   - name: reverse
     target: plugin_page
