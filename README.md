@@ -9,7 +9,7 @@
   <a href="https://github.com/imal1/astrbot_plugin_reverse/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/imal1/astrbot_plugin_reverse?label=Reverse&amp;color=425fba"></a>
   <a href="https://github.com/AstrBotDevs/AstrBot"><img alt="需要 AstrBot 4.30.4 至 5.0 之前的版本" src="https://img.shields.io/badge/AstrBot-%3E%3D4.30.4%2C%20%3C5-158579"></a>
   <a href="https://github.com/imal1/astrbot_plugin_reverse/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/imal1/astrbot_plugin_reverse/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="GNU AGPL v3" src="https://img.shields.io/badge/License-AGPL--3.0-7357b8"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-7357b8"></a>
 </p>
 
 <p align="center">
@@ -168,4 +168,6 @@ https://github.com/imal1/astrbot_plugin_reverse
 
 [使用讨论](https://github.com/imal1/astrbot_plugin_reverse/discussions) · [反馈问题](https://github.com/imal1/astrbot_plugin_reverse/issues/new/choose) · [参与贡献](CONTRIBUTING.md) · [私密报告安全问题](https://github.com/imal1/astrbot_plugin_reverse/security/advisories/new)
 
-原创代码采用 [GNU AGPL v3.0](LICENSE)（`AGPL-3.0-only`）。插件结构参考 [AstrBot 开发指南](https://docs.astrbot.app/dev/star/plugin-new.html) 与 [helloworld](https://github.com/Soulter/helloworld)。试聊界面改编自 [Vercel AI Elements](https://github.com/vercel/ai-elements)，保留 [Apache 2.0 许可](frontend/src/components/ai-elements/LICENSE)。其他组件见[第三方许可声明](THIRD_PARTY_NOTICES.txt)。
+当前分支的原创代码采用 [MIT 许可证](LICENSE)。历史版本的许可信息请查阅对应的[发布记录和附件](https://github.com/imal1/astrbot_plugin_reverse/releases)。
+
+插件结构参考 [AstrBot 开发指南](https://docs.astrbot.app/dev/star/plugin-new.html) 与 [helloworld](https://github.com/Soulter/helloworld)。试聊界面改编自 [Vercel AI Elements](https://github.com/vercel/ai-elements)，保留 [Apache 2.0 许可](frontend/src/components/ai-elements/LICENSE)。其他组件见[第三方许可声明](THIRD_PARTY_NOTICES.txt)。

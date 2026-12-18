@@ -42,4 +42,4 @@ bun run build
 
 需求和开发任务记录在 GitHub Issues。维护者按[五种分诊状态](docs/agents/triage-labels.md)处理新工单。PR 用于交付改动，评审意见在对应的 PR 下解决。
 
-项目原创代码采用 [GNU AGPL v3.0](LICENSE)（`AGPL-3.0-only`）。提交贡献前，请确认你有权按该许可提供相关内容。[第三方组件](THIRD_PARTY_NOTICES.txt)沿用各自的许可。
+项目原创代码采用 [MIT 许可证](LICENSE)。提交贡献前，请确认你有权按该许可提供相关内容。[第三方组件](THIRD_PARTY_NOTICES.txt)沿用各自的许可。
