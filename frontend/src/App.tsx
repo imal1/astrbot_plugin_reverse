@@ -16,20 +16,20 @@ const pages = [
   ['角色档案', Drama],
   ['对话绑定', Network],
   ['反差养成', Sprout],
-  ['养成手记', ChartNoAxesCombined],
+  ['养成记录', ChartNoAxesCombined],
   ['全局设置', Settings2],
 ] as const
 const feedback: Record<string, string> = {
-  'persona.create': '档案已保存。去「对话绑定」选人或群，就能用上它。',
+  'persona.create': '档案已保存。请到「对话绑定」选择要使用它的私聊或群聊。',
   'persona.update': '档案已更新',
-  'persona.import': '档案已导入，尚未用于聊天',
+  'persona.import': '档案已导入，尚未绑定对话',
   'persona.duplicate': '已保存为新档案',
   'persona.delete': '档案已删除，相关绑定已解除',
-  'memory.history_init_confirm': '已按确认的起点建档',
+  'memory.history_init_confirm': '已按确认的初始进度创建档案',
   'binding.upsert': '对话已绑定',
   'binding.delete': '已解除这条绑定',
   'growth.update_config': '养成设置已保存',
-  'growth.set_stage': '已换到所选档位',
+  'growth.set_stage': '反差档位已更新',
   'growth.reset': '已恢复建档时的进度',
   'settings.update': '全局设置已保存',
   'data.clear_all': '反差数据已清空，设置已还原',
@@ -85,7 +85,7 @@ export function App() {
       !persona ||
       (needsBase && (!baseId || !result.host_meta.base_personas.some((b) => b.id === baseId)))
     )
-      throw new Error('找不到档案或原人格。草稿还在，请核对后重试。')
+      throw new Error('找不到档案或基础人格。草稿已保留，请检查后重试。')
     setId(personaId)
     setState(result)
     setError('')
@@ -186,7 +186,7 @@ export function App() {
       <main className="desk" key={revision}>
         {error && <p className="notice alert mb" role="alert">{error}</p>}
         {!state.settings.enabled && (
-          <p className="notice alert mb">反差已暂停。聊天暂用 AstrBot 原人格，绑定和进度都会保留。</p>
+          <p className="notice alert mb">反差已暂停，当前使用 AstrBot 原有的人格设置。绑定和养成进度已保留。</p>
         )}
         {page === 0 && (editing ? (
           <>
@@ -235,8 +235,8 @@ export function App() {
             </header>
             {!current ? (
               <section className="card empty">
-                <h3>角色的另一面，从哪儿开始？</h3>
-                <p>新建档案时选好 AstrBot 原人格，再来设置养成。</p>
+                <h3>请先创建角色档案</h3>
+                <p>在档案里选择 AstrBot 的基础人格，保存后即可设置自动养成。</p>
                 <button className="primary" onClick={() => open('')}>新建角色档案</button>
               </section>
             ) : (

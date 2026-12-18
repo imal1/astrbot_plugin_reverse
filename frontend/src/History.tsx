@@ -49,11 +49,11 @@ export function HistoryInit({
     state.settings.memory_linkage_enabled && source?.status === 'available' && !!source.scopes?.length
   return (
     <fieldset disabled={loading} className="od-stack g16">
-      <small>从你允许翻看的往事里，估一估角色已走到哪一步。确认后才建档。往后共用这份档案的对话，都从这里起步。</small>
+      <small>系统将根据你授权的历史记忆估算初始进度。确认后才会建档，使用这份档案的对话将共享进度。</small>
       {!enabled ? (
         <div className="notice alert">
-          {source ? source.name + ' · ' + sourceStatus[source.status] : '暂无可读的往事'}
-          。取消勾选也能建档。想参考往事，请到「全局设置」打开记忆并核对授权。
+          {source ? source.name + ' · ' + sourceStatus[source.status] : '没有可用的历史记忆'}
+          。可取消勾选，直接建档。若要使用历史记忆，请到「全局设置」开启「评估时参考记忆」并检查授权。
         </div>
       ) : (
         <>
@@ -61,7 +61,7 @@ export function HistoryInit({
           <label className="field">
             本次读取范围
             <select aria-label="本次读取范围" value={scope} onChange={(e) => setScope(e.target.value)}>
-              <option value="">选择获准查看的往事</option>
+              <option value="">选择可读取的记忆范围</option>
               {source.scopes!.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -70,7 +70,7 @@ export function HistoryInit({
             </select>
           </label>
           <label className="field">
-            哪段往事值得一提（选填）
+            补充评估条件（选填）
             <textarea value={guide} onChange={(e) => setGuide(e.target.value)} />
           </label>
           {error && (
@@ -79,19 +79,19 @@ export function HistoryInit({
             </span>
           )}
           <button className="primary" onClick={assess}>
-            看看建议的起点
+            预览初始进度
           </button>
         </>
       )}
       {loading && (
-        <Modal title="正在估算起点" close={() => {}}>
-          正在核对权限，只用获准读取的往事估算进度…
+        <Modal title="正在估算初始进度" close={() => {}}>
+          正在检查权限并根据已授权的记忆估算进度…
         </Modal>
       )}
       {result && (
         <Modal
-          title="从这里开始？"
-          label="以此为起点建档"
+          title="确认初始进度"
+          label="按此进度创建档案"
           close={() => setResult(undefined)}
           confirm={async () => {
             const s = await write('memory.history_init_confirm', {
@@ -106,7 +106,7 @@ export function HistoryInit({
           </b>
           <Metrics value={result.progress} />
           <p>
-            {result.completion_active && '此时的习惯值已达标，建档即为「调教完成」。'}确认后按以上数值建档。等你绑定对话，角色才会用上这些设定。
+            {result.completion_active && '习惯值已达标，建档后将启用达标保护。'}确认后按以上数值建档。绑定对话后，角色才会使用这些设定。
           </p>
         </Modal>
       )}

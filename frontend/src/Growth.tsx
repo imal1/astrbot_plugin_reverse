@@ -81,7 +81,7 @@ function Users({
         </label>
         <button type="button" className="btn" onClick={add}>
           <Plus />
-          {weights ? '单设一人的分量' : '加入名单'}
+          {weights ? '设置个人权重' : '加入名单'}
         </button>
       </div>
       {error && (
@@ -97,7 +97,7 @@ function Users({
             </span>
             {weights && (
               <input
-                aria-label={m.user_id + ' 的分量'}
+                aria-label={m.user_id + ' 的权重'}
                 type="number"
                 min="0"
                 step="any"
@@ -131,7 +131,7 @@ function Users({
 
 const titles = {
   evolution: '养成规则',
-  access: 'NTR 名单',
+  access: '参与成员',
   manual: '手动换档',
 } as const
 
@@ -139,7 +139,7 @@ type Part = keyof typeof titles
 const sections = Object.keys(titles) as Part[]
 type Pending = Partial<Record<Part, Partial<Growth>>>
 
-const trendText = { up: '渐浓', flat: '持平', down: '渐淡' } as const
+const trendText = { up: '上升', flat: '持平', down: '下降' } as const
 
 export function GrowthPage({
   state,
@@ -206,8 +206,8 @@ export function GrowthPage({
         (w) => w !== null && (!Number.isFinite(w) || w < 0),
       )
     )
-      return setError('分量不能为负。填 0，这个人的互动就不计入养成。')
-    if (part === 'evolution' && count(d.guide) > 2000) return setError('「怎样才算动了心」最多 2,000 字。')
+      return setError('权重不能为负数。填 0 表示该成员的互动不计入养成。')
+    if (part === 'evolution' && count(d.guide) > 2000) return setError('「评估条件」最多 2,000 字。')
     const payload = {
       persona_id: p.id,
       progress_revision: current.growth.progress_revision,
@@ -250,10 +250,10 @@ export function GrowthPage({
   if (!p.base_persona_id || !state.host_meta.base_personas.some((b) => b.id === p.base_persona_id))
     return (
       <section className="card pad od-stack g16">
-        <h2>先有平日，才看得出反差</h2>
-        <p>自动养成需要一份 AstrBot 原人格。选好再来，之前的进度还在。</p>
+        <h2>请先选择基础人格</h2>
+        <p>自动养成需要一份可用的 AstrBot 基础人格。重新选择不会丢失已有进度。</p>
         <button type="button" className="primary" onClick={() => open(p.id)}>
-          去选原人格
+          选择基础人格
         </button>
       </section>
     )
@@ -265,8 +265,8 @@ export function GrowthPage({
           <div className="growthSummaryMain">
             <div className="od-row wrap">
               <b>{stages[stageOf(g.x)][0]}</b>
-              <span className="tag">{g.enabled ? growthStatus(p, state.settings.enabled) : '自动养成已关'}</span>
-              {g.completion_active && <span className="tag amber">调教完成</span>}
+              <span className="tag">{g.enabled ? growthStatus(p, state.settings.enabled) : '自动养成未开启'}</span>
+              {g.completion_active && <span className="tag amber">达标保护中</span>}
             </div>
             <div className="growthKpis">
               <span>
@@ -276,7 +276,7 @@ export function GrowthPage({
                 习惯值 <b>{percent(g.h)}</b>
               </span>
               <span>
-                习惯有多深 <b>{percent(g.c)}</b>
+                习惯稳定度 <b>{percent(g.c)}</b>
               </span>
               <span>
                 近期趋势 <b>{trendText[g.trend]}</b>
@@ -285,7 +285,7 @@ export function GrowthPage({
           </div>
           {viewRecords && (
             <button type="button" className="btn compactBtn" onClick={viewRecords}>
-              翻看手记
+              查看记录
               <ArrowUpRight />
             </button>
           )}
@@ -320,16 +320,16 @@ export function GrowthPage({
         {activeTab === 'evolution' && (
           <section className="card" role="tabpanel" aria-label={titles.evolution}>
             <div className="bar">
-              <h2>聊过之后，什么会留下？</h2>
+              <h2>自动养成设置</h2>
               {parts.evolution && <span className="tag amber">未保存</span>}
             </div>
             <div className="pad od-stack g16">
-              <Toggle on={d.enabled} set={(enabled) => evolution({ enabled })} hint="有些话当时听过，过后才见分晓。关闭后进度停在此刻，重开时不补算。">
-                随聊天慢慢改变
+              <Toggle on={d.enabled} set={(enabled) => evolution({ enabled })} hint="根据聊天内容和时间变化更新进度。关闭后进度暂停，重新开启时不会补算。">
+                启用自动养成
               </Toggle>
               <div className="adminLine growthFields">
                 <label className="field">
-                  有多容易动摇
+                  养成难度
                   <select
                     value={d.difficulty}
                     onChange={(e) =>
@@ -337,11 +337,11 @@ export function GrowthPage({
                     }
                   >
                     {Object.entries({
-                      very_easy: '一点就通',
-                      easy: '容易松口',
-                      normal: '循序渐进',
-                      hard: '慢热',
-                      very_hard: '很难动摇',
+                      very_easy: '极易',
+                      easy: '容易',
+                      normal: '普通',
+                      hard: '困难',
+                      very_hard: '极难',
                     }).map(([k, v]) => (
                       <option value={k} key={k}>
                         {v}
@@ -350,14 +350,14 @@ export function GrowthPage({
                   </select>
                 </label>
                 <label className="field">
-                  反差的方向
+                  变化方向
                   <select
                     value={d.direction}
                     onChange={(e) =>
                       evolution({ direction: e.target.value as Growth['direction'] })
                     }
                   >
-                    <option value="both">有进有退</option>
+                    <option value="both">可升可降</option>
                     <option value="increase_only">只增不减</option>
                     <option value="decrease_only">只减不增</option>
                   </select>
@@ -377,17 +377,17 @@ export function GrowthPage({
               </div>
 
               <div className="field">
-                <label htmlFor="growth-guide">怎样才算动了心 <small>仅供模型评估</small><span className="counter">{count(d.guide)}/2000</span></label>
-                <textarea id="growth-guide" aria-label="怎样才算动了心" value={d.guide} onChange={e => evolution({guide:e.target.value})} placeholder="席间有人起哄，她跟着笑，不算。散席后她追到门口，问他那句玩笑还作不作数，才算。谁说“收工”都停，不扣进度。" />
+                <label htmlFor="growth-guide">评估条件 <small>仅供评估模型参考</small><span className="counter">{count(d.guide)}/2000</span></label>
+                <textarea id="growth-guide" aria-label="评估条件" value={d.guide} onChange={e => evolution({guide:e.target.value})} placeholder="写明哪些互动会增强或减弱反差，哪些情况不影响进度。例如，主动解释原因时增强，只回复问候时不变。" />
               </div>
               <div className="growthDivider" />
-              <Toggle on={d.protection_enabled} set={protection_enabled => evolution({ protection_enabled })} hint="习惯值一达标，反差值和习惯值就各自只升不降。仍可手动换档。">达标后只升不降</Toggle>
+              <Toggle on={d.protection_enabled} set={protection_enabled => evolution({ protection_enabled })} hint="习惯值一达标，反差值和习惯值就各自只升不降。仍可手动换档。">达标后防止回落</Toggle>
               {(d.protection_enabled || d.completion_threshold !== null) && <div className="adminLine">
-                <label className="field">达标所需的习惯值 %
-                  <input type="number" step="any" placeholder={`留空即采用反差上限 ${percent(d.max_degree)}`} min={1} max={d.max_degree}
+                <label className="field">习惯值目标（%）
+                  <input type="number" step="any" placeholder={`留空则使用反差上限 ${percent(d.max_degree)}`} min={1} max={d.max_degree}
                     value={d.completion_threshold ?? ''} onChange={e => evolution({completion_threshold:e.target.value === '' ? null : +e.target.value})} />
                 </label>
-                <small className="grow">{!d.protection_enabled ? '达标保护已关闭，目标值仍保留。' : g.completion_active ? `调教完成。反差值不低于 ${percent(g.protected_x_floor)}，习惯值不低于 ${percent(g.protected_h_floor)}。` : g.h >= target ? '习惯值已经达标。保存后，反差值和习惯值将只升不降。' : `习惯值距目标还差 ${points(target - g.h)} 个百分点。`}</small>
+                <small className="grow">{!d.protection_enabled ? '达标保护已关闭，目标值仍保留。' : g.completion_active ? `已开启达标保护。反差值不低于 ${percent(g.protected_x_floor)}，习惯值不低于 ${percent(g.protected_h_floor)}。` : g.h >= target ? '习惯值已经达标。保存后，反差值和习惯值将只升不降。' : `习惯值距目标还差 ${points(target - g.h)} 个百分点。`}</small>
               </div>}
 
               <div className="configFoot">
@@ -408,27 +408,27 @@ export function GrowthPage({
         <div hidden={activeTab !== 'access'}>
           <section className="card" role="tabpanel" aria-label={titles.access}>
             <div className="bar">
-              <h2>谁能让角色慢慢改变？</h2>
+              <h2>哪些人的互动会影响进度？</h2>
               {parts.access && <span className="tag amber">未保存</span>}
             </div>
             <div className="pad od-stack g16">
               <label className="field">
-                谁的话算数
+                参与范围
                 <select
-                  aria-label="谁的话算数"
+                  aria-label="参与范围"
                   value={d.access_mode}
                   onChange={(e) =>
                     access({ access_mode: e.target.value as Growth['access_mode'] })
                   }
                 >
-                  <option value="all">人人都算</option>
-                  <option value="whitelist">只算名单内的人</option>
-                  <option value="blacklist">只算名单外的人</option>
+                  <option value="all">所有成员</option>
+                  <option value="whitelist">仅限名单内成员</option>
+                  <option value="blacklist">排除名单内成员</option>
                 </select>
               </label>
-              <small>名单只管谁的互动算数。共用一份档案，都能看见变化。各段聊天仍按原权限读取记忆。</small>
+              <small>名单只决定谁的互动计入养成，不限制聊天权限。共用档案的对话共享进度，记忆权限不变。</small>
               {d.access_mode === 'whitelist' && !d.access_members.length && (
-                <p className="notice alert">名单还是空的。这样保存，谁的话都不算，只有时间会影响进度。</p>
+                <p className="notice alert">名单为空。保存后，所有人的互动都不计入养成，进度仍会随时间变化。</p>
               )}
               {d.access_mode !== 'all' && (
                 <Users
@@ -438,11 +438,11 @@ export function GrowthPage({
                 />
               )}
               <details>
-                <summary>谁的话更有分量</summary>
+                <summary>成员影响权重</summary>
                 <div className="od-stack g16">
-                  <small>留空就沿用默认分量。填 0，仍能聊天，这个人的互动不计入养成。</small>
+                  <small>权重越高，同样的互动对进度影响越大。留空沿用默认权重，填 0 则不计入养成。</small>
                   <label className="field">
-                    默认分量
+                    默认权重
                     <input
                       type="number"
                       min="0"
@@ -466,7 +466,7 @@ export function GrowthPage({
                     className="btn"
                     onClick={() => access({ default_weight: 1, member_weights: [] })}
                   >
-                    清除个人分量，默认值恢复为 1
+                    清除个人权重并将默认权重恢复为 1
                   </button>
                 </div>
               </details>
@@ -478,7 +478,7 @@ export function GrowthPage({
                   disabled={!parts.access}
                   onClick={() => review('access')}
                 >
-                  保存名单与分量
+                  保存成员设置
                 </button>
               </div>
             </div>
@@ -488,7 +488,7 @@ export function GrowthPage({
         {activeTab === 'manual' && (
           <section className="card" role="tabpanel" aria-label={titles.manual}>
             <div className="bar">
-              <h2>同一个人，六种口风</h2>
+              <h2>选择反差档位</h2>
               {stage && <span className="tag amber">未保存</span>}
             </div>
             <div className="pad od-stack g16">
@@ -513,11 +513,11 @@ export function GrowthPage({
                 ))}
               </div>
               <div className="stageLine" aria-live="polite">
-                <small>《星期五，她没有回家》 · 知秋</small>
-                <p>“{stages[stage ?? stageOf(g.x)][3]}”</p>
+                <small>档位说明</small>
+                <p>{stages[stage ?? stageOf(g.x)][3]}</p>
               </div>
               <small>
-                {stage ? `确认后，反差值和习惯值将一同变为 ${stages[stage][1]}%。近期趋势归零，习惯的牢固程度不变。` : `当前反差值 ${percent(g.x)}。可选范围为 ${percent(g.min_degree)} 到 ${percent(g.max_degree)} 。点一档看台词，确认后才换档。`}
+                {stage ? `确认后，反差值和习惯值将一同变为 ${stages[stage][1]}%。近期趋势归零，习惯稳定度不变。` : `当前反差值 ${percent(g.x)}。可选范围为 ${percent(g.min_degree)} 到 ${percent(g.max_degree)}。选中档位查看说明，确认后生效。`}
               </small>
               <div className="configFoot">
                 <button
@@ -540,7 +540,7 @@ export function GrowthPage({
                   disabled={!stage || stages[stage][1] < g.min_degree || stages[stage][1] > g.max_degree}
                   onClick={() => review('manual', 'growth.set_stage')}
                 >
-                  换到这一档
+                  应用所选档位
                 </button>
               </div>
             </div>
@@ -592,8 +592,8 @@ export function GrowthPage({
             <p className="notice alert">有人改过这份档案。保存时，你改过的字段会以本页为准。请再核对一次。</p>
           )}
           {pending.impact.progress && <Metrics value={pending.impact.progress} />}
-          {pending.action === 'growth.reset' && <p>恢复到建档时的进度。超出当前范围的数值会调至上限或下限。绑定和手记保留。</p>}
-          {pending.impact.completion_active != null && pending.impact.completion_active !== g.completion_active && <p>{pending.impact.completion_active ? '保存后达成养成目标，反差值和习惯值只升不降。' : '保存后将解除达标保护。'}</p>}
+          {pending.action === 'growth.reset' && <p>恢复建档时的进度。超出当前范围的数值会调至上限或下限，绑定和养成记录保留。</p>}
+          {pending.impact.completion_active != null && pending.impact.completion_active !== g.completion_active && <p>{pending.impact.completion_active ? '保存后将启用达标保护，反差值和习惯值只升不降。' : '保存后将解除达标保护。'}</p>}
           {Object.keys(parts).some(k => k !== pending.part) && <small>只保存这一页。其他页签上的草稿会保留。</small>}
           <ImpactList personas={state.personas} impact={pending.impact} />
         </Modal>

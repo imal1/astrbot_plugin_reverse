@@ -183,7 +183,7 @@ test('私聊/群聊顶部兜底规则与顶栏查询生效人格正常可用', a
 
   const privateSection = screen.getByRole('region', { name: '私聊绑定' })
   fireEvent.click(within(privateSection).getByText('默认角色'))
-  fireEvent.click(within(privateSection).getByRole('button', { name: '选默认角色' }))
+  fireEvent.click(within(privateSection).getByRole('button', { name: '设置默认角色' }))
   fireEvent.click(screen.getByRole('button', { name: '预览变更' }))
   fireEvent.click(await screen.findByRole('button', { name: '确认绑定' }))
   await waitFor(() => expect(save).toHaveBeenCalledOnce())

@@ -1,7 +1,7 @@
 name: astrbot_plugin_reverse
 author: imal1
 version: "1.1.0"
-desc: 从「我就问问」到「这回换我来约」。给同一个角色写下私下的另一面，指定在哪些对话里流露、谁能影响养成。
+desc: 为不同的私聊和群聊设置角色，调整反差程度，或让角色随聊天逐渐改变。
 views:
   - name: reverse
     target: plugin_page

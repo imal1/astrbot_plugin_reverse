@@ -36,12 +36,12 @@ function differences(current: Draft, draft: Draft) {
   function fields(d: Draft) {
     return {
       档案名: d.name,
-      藏起的那一面: d.body,
-      不变的底色: d.fixed_settings,
-      平日模样: d.base_persona_id ?? '只用另一面',
-      台词用哪一套: modes[d.example_mode],
-      台词的反差档位: stages[d.example_stage][0],
-      示例对白: d.examples.map((pair) => '对方　' + pair.user + '\n角色　' + pair.assistant).join('\n'),
+      反差设定: d.body,
+      固定设定: d.fixed_settings,
+      基础人格: d.base_persona_id ?? '不使用基础人格',
+      对话示例来源: modes[d.example_mode],
+      示例反差档位: stages[d.example_stage][0],
+      对话示例: d.examples.map((pair) => '对方　' + pair.user + '\n角色　' + pair.assistant).join('\n'),
     }
   }
   const latest = fields(current),
@@ -51,9 +51,9 @@ function differences(current: Draft, draft: Draft) {
       <div key={key} className="raw">
         <b>{key}</b>
         <br />
-        最新保存　{latest[key] || '留空'}
+        已保存的版本　{latest[key] || '留空'}
         <br />
-        手里的草稿　{local[key] || '留空'}
+        当前草稿　{local[key] || '留空'}
       </div>
     ),
   )
@@ -126,13 +126,13 @@ export function Editor({
   function validate(trial = false) {
     if (!trial && !draft.name.trim()) return invalid('name', '先给这份档案起个名字。')
     if (count(draft.name.trim()) > 24) return invalid('name', '档案名最多 24 字，请缩短一点。')
-    if (!draft.body.trim()) return invalid('body', '请写下「藏起的那一面」。可以从一句平时说不出口的话写起。')
-    if (count(draft.body.trim()) > 2000) return invalid('body', '「藏起的那一面」最多 2,000 字。')
-    if (count(draft.fixed_settings) > 2000) return invalid('fixed', '「不变的底色」最多 2,000 字。')
+    if (!draft.body.trim()) return invalid('body', '请在「反差设定」中填写角色的说话方式或行为特点。')
+    if (count(draft.body.trim()) > 2000) return invalid('body', '「反差设定」最多 2,000 字。')
+    if (count(draft.fixed_settings) > 2000) return invalid('fixed', '「固定设定」最多 2,000 字。')
     for (const [i, pair] of draft.examples.entries())
       for (const k of ['user', 'assistant'] as const)
-        if (!pair[k].trim()) return invalid(k + i, '请补全第 ' + (i + 1) + ' 组对白，问答都要写。')
-    if (pairCount(draft) > 2000) return invalid('user0', '所有示例对白合计最多 2,000 字。')
+        if (!pair[k].trim()) return invalid(k + i, '请补全第 ' + (i + 1) + ' 组对话示例的问答。')
+    if (pairCount(draft) > 2000) return invalid('user0', '对话示例的问答合计最多 2,000 字。')
     setError('')
     return true
   }
@@ -215,7 +215,7 @@ export function Editor({
       >
         <section className="card">
           <div className="bar">
-            <h2>写下另一面</h2>
+            <h2>角色设定</h2>
           </div>
           <div className="editorbody">
             <div className="field">
@@ -229,13 +229,13 @@ export function Editor({
                 aria-describedby={invalidField === 'name' ? 'editorError' : undefined}
                 value={draft.name}
                 aria-required="true"
-                placeholder="例如，许知秋 · 周五晚场"
+                placeholder="输入便于识别的档案名"
                 onChange={(e) => change({ name: e.target.value })}
               />
             </div>
             <div className="field textbody">
               <label htmlFor="body">
-                藏起的那一面 <span className="req">*</span>
+                反差设定 <span className="req">*</span>
                 <span className="counter">{count(draft.body)}/2000</span>
               </label>
               <textarea
@@ -243,21 +243,21 @@ export function Editor({
                 aria-invalid={invalidField === 'body'}
                 aria-describedby={invalidField === 'body' ? 'editorError' : undefined}
                 aria-required="true"
-                placeholder="知秋把房卡压在请柬上，拍给周远。消息写了又删。最后只剩一句，“明早的蛋，我要两个。”"
+                placeholder="描述你希望角色如何回复。例如，语气更随和，回答时先说结论，再解释原因。"
                 value={draft.body}
                 onChange={(e) => change({ body: e.target.value })}
               />
             </div>
             <div className="field">
               <label htmlFor="fixed">
-                不变的底色 <small>选填</small>
+                固定设定 <small>选填</small>
                 <span className="counter">{count(draft.fixed_settings)}/2000</span>
               </label>
               <textarea
                 id="fixed"
                 aria-invalid={invalidField === 'fixed'}
                 aria-describedby={invalidField === 'fixed' ? 'editorError' : undefined}
-                placeholder="周远和知秋相恋四年。他们跟程屿有个约定，谁说“收工”，这一晚就到这里。"
+                placeholder="填写所有档位都需要保留的身份、称呼或行为规则。"
                 value={draft.fixed_settings}
                 onChange={(e) => change({ fixed_settings: e.target.value })}
               />
@@ -274,7 +274,7 @@ export function Editor({
                       change({})
                     }}
                   />
-                  从往事里找起点
+                  根据历史记忆估算初始进度
                 </label>
                 {history && (
                   <HistoryInit
@@ -323,7 +323,7 @@ export function Editor({
           }}
         >
           <p role="alert">
-            {stage ? '正文和选好的档位都已保留。' : '草稿还在。'}
+            {stage ? '正文和选好的档位都已保留。' : '草稿已保留。'}
             请先核对差异，再决定是否覆盖。
           </p>
         </Modal>
@@ -347,13 +347,13 @@ export function Editor({
           )}
           {stage && (
             <p>
-              保存后，反差值和习惯值将一同变为 {value}%。{p && '近期趋势归零，习惯的牢固程度不变。'}
-              {p && impact && p.growth.completion_active !== impact.completion_active && (impact.completion_active ? '保存后达成养成目标，反差值和习惯值只升不降。' : '保存后将解除达标保护。')}
+              保存后，反差值和习惯值将一同变为 {value}%。{p && '近期趋势归零，习惯稳定度不变。'}
+              {p && impact && p.growth.completion_active !== impact.completion_active && (impact.completion_active ? '保存后将启用达标保护，反差值和习惯值只升不降。' : '保存后将解除达标保护。')}
             </p>
           )}
           {stage && impact && <ImpactList impact={impact} personas={state?.personas ?? []} />}
           <p>
-            {scope === '未绑定' ? '现在只能试聊。去「对话绑定」选好私聊或群聊，角色才会在日常聊天里显露这一面。' : `${scope}会${state?.settings.enabled === false ? '在重新开启反差后' : '从下一条消息起'}使用这份档案。`}
+            {scope === '未绑定' ? '尚未绑定对话。保存后可先试聊，到「对话绑定」指定私聊或群聊后才会生效。' : `${scope}会${state?.settings.enabled === false ? '在重新开启反差后' : '从下一条消息起'}使用这份档案。`}
           </p>
         </Modal>
       )}

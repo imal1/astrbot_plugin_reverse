@@ -27,6 +27,7 @@ test('首次打开只展示创建入口，绑定页能直接返回新建，重�
   vi.stubGlobal('scrollTo', vi.fn())
   render(<App />)
   await screen.findByText('新建角色档案')
+  expect(screen.getByRole('heading', { name: '创建第一个角色档案' })).toBeTruthy()
   expect(screen.queryByText('已绑定')).toBeNull()
   fireEvent.click(screen.getByText('对话绑定'))
   expect(screen.queryByText('给私聊选角色')).toBeNull()
@@ -50,7 +51,7 @@ test('导航保护草稿，冲突保留输入且提交原始版本，重复点�
   fireEvent.click(await screen.findByText('新建角色档案'))
   const name = screen.getByLabelText(/档案名/)
   fireEvent.change(name, { target: { value: '雨' } })
-  fireEvent.change(screen.getByLabelText(/藏起的那一面/), { target: { value: '测试' } })
+  fireEvent.change(screen.getByLabelText(/反差设定/), { target: { value: '测试' } })
   fireEvent.click(screen.getByText('对话绑定'))
   fireEvent.click(screen.getByText('取消'))
   fireEvent.click(screen.getByText('保存档案'))
@@ -175,7 +176,14 @@ test('主导航保留五个入口，点击服务状态直达运行诊断', async
 
   await screen.findByRole('button', { name: '全局设置' })
   const navButtons = Array.from(document.querySelectorAll('#rail nav button')).map((b) => b.textContent)
-  expect(navButtons).toEqual(['角色档案', '对话绑定', '反差养成', '养成手记', '全局设置'])
+  expect(navButtons).toEqual(['角色档案', '对话绑定', '反差养成', '养成记录', '全局设置'])
+
+  const all = screen.getByRole('button', { name: '全部' })
+  expect(all.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: '已绑定' }))
+  expect(screen.getByText('没找到相符的档案')).toBeTruthy()
+  fireEvent.click(all)
+  expect(screen.getByRole('button', { name: '修改' })).toBeTruthy()
 
   // 点击侧边栏服务状态直达运行诊断
   fireEvent.click(document.querySelector('#rail .service')!)
@@ -188,7 +196,7 @@ test('主导航保留五个入口，点击服务状态直达运行诊断', async
   fireEvent.click(screen.getByRole('tab', { name: '每次变化' }))
   expect(screen.getByText('65%')).toBeTruthy()
   expect(screen.getByText('习惯值')).toBeTruthy()
-  expect(screen.getByText('习惯有多深')).toBeTruthy()
+  expect(screen.getByText('习惯稳定度')).toBeTruthy()
   expect(screen.getByText('近期趋势')).toBeTruthy()
   expect(await screen.findByText('反差与习惯')).toBeTruthy()
 })

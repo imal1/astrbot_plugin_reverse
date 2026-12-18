@@ -94,7 +94,7 @@ export const percent = (value?: number | null) => (value == null ? '—' : point
 export const kindName = { private: '私聊', group: '群聊' }
 export const scopeName = {
   target: '单独绑定',
-  platform: '平台例外',
+  platform: '各平台的默认角色',
   all: '全部平台',
   native: 'AstrBot 原人格',
 }

@@ -5,12 +5,12 @@ import { growthStatus, unhealthy } from './Overview'
 import type { Logs, LogEntry, Progress, Persona, Snapshot, Write } from './types'
 import { Cell, Modal, percent, points, range } from './ui'
 export type RecordsTab = 'progress' | 'diagnostics'
-const trends = { up: '渐浓', flat: '持平', down: '渐淡' }
+const trends = { up: '上升', flat: '持平', down: '下降' }
 export function Metrics({ value: g }: { value: Progress }) {
   const values = [percent(g.x), percent(g.h), percent(g.c), trends[g.trend]]
   return (
     <div className="stats">
-      {['反差值', '习惯值', '习惯有多深', '近期趋势'].map((title, i) => (
+      {['反差值', '习惯值', '习惯稳定度', '近期趋势'].map((title, i) => (
         <div className="od-stat infoBox" key={title}>
           <small>{title}</small>
           <b>{values[i]}</b>
@@ -120,9 +120,9 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
             <div className="adminLine">
               {(['source', 'event_type', 'direction', 'limit'] as const).map((k, i) => (
                 <label className="field" key={k}>
-                  {['对话来源', '变化起因', '变化方向', '显示最近几条'][i]}
+                  {['来源', '事件类型', '变化方向', '显示条数'][i]}
                   <select
-                    aria-label={['对话来源', '变化起因', '变化方向', '显示最近几条'][i]}
+                    aria-label={['来源', '事件类型', '变化方向', '显示条数'][i]}
                     value={filters[k]}
                     onChange={(e) =>
                       setFilters({
@@ -157,7 +157,7 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
             </div>
           )}
           {busy ? (
-            <p role="status">正在翻开养成手记…</p>
+            <p role="status">正在加载养成记录…</p>
           ) : error ? (
             <div role="alert">
               {error}
@@ -168,7 +168,7 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
           ) : data?.records.length ? (
             <Chart records={data.records} />
           ) : (
-            <div className="empty">{filters.direction || filters.event_type || filters.source ? '没找到符合条件的记录。清除筛选后再看看。' : '第一笔还没落下。等一次聊天评估结束，或手动换档后，再来翻看。'}</div>
+            <div className="empty">{filters.direction || filters.event_type || filters.source ? '没找到符合条件的记录。清除筛选后再看看。' : '暂无记录。完成一次聊天评估或手动换档后，这里会显示进度变化。'}</div>
           )}
         </div>
       </section>
@@ -181,10 +181,10 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
           <div className="rows">
             <div className="dataGrid tableHead">
               <span>时间与对话</span>
-              <span>事件与当事人</span>
+              <span>事件与成员</span>
               <span>方向与幅度</span>
               <span>变化前后</span>
-              <span>缘由</span>
+              <span>变化原因</span>
             </div>
             {data.records.map((r, i) => (
               <div key={i} className="dataGrid">
@@ -194,7 +194,7 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                   <br />
                   {r.source}
                 </Cell>
-                <Cell label="事件与当事人">
+                <Cell label="事件与成员">
                   <span>
                     {r.event_type}
                     {r.count && ' · ' + r.count + ' 次'}
@@ -215,7 +215,7 @@ export function Records({ persona, compact = false }: { persona: Persona; compac
                   <br />
                   习惯值 {percent(r.before.h)} → {percent(r.after.h)}
                 </Cell>
-                <Cell label="缘由">
+                <Cell label="变化原因">
                   <p>{r.reason}</p>
                   <small>
                     养成目标 {percent(r.threshold)} · {r.completion_active ? '已受保护' : '未受保护'}
@@ -277,7 +277,7 @@ export function RecordsPage({
     <div className="adminStack">
       <header className="hero">
         <div className="grow">
-          <h1>养成手记</h1>
+          <h1>养成记录</h1>
           {tab === 'progress' && persona && <p className="sub">{range(state.bindings, persona.id)}</p>}
         </div>
         {tab === 'progress' && persona && (
@@ -293,7 +293,7 @@ export function RecordsPage({
           </label>
         )}
       </header>
-      <div className="segTabs" role="tablist" aria-label="养成手记与运行状态">
+      <div className="segTabs" role="tablist" aria-label="养成记录与运行状态">
         <button
           type="button"
           role="tab"
@@ -322,8 +322,8 @@ export function RecordsPage({
         <div className="adminStack" role="tabpanel" aria-label="每次变化">
           {!persona ? (
             <section className="card empty">
-              <h3>还没有角色入册</h3>
-              <p className="sub">先建一份角色档案。等角色有了变化，再来翻看缘由。</p>
+              <h3>暂无角色档案</h3>
+              <p className="sub">创建角色档案后，可以在这里查看养成进度和变化记录。</p>
               <button className="primary" onClick={() => open('')}>
                 新建角色档案
               </button>
@@ -333,16 +333,16 @@ export function RecordsPage({
               <section className="card">
                 <div className="bar">
                   <h2>
-                    如今 ·{' '}
-                    {persona.base_persona_id ? stages[stageOf(persona.growth.x)][0] : '只用另一面'}
+                    当前档位 ·{' '}
+                    {persona.base_persona_id ? stages[stageOf(persona.growth.x)][0] : '仅用反差设定'}
                   </h2>
                   <span className="tag">{growthStatus(persona, state.settings.enabled)}</span>
-                  {persona.base_persona_id && persona.growth.completion_active && <span className="tag">调教完成</span>}
+                  {persona.base_persona_id && persona.growth.completion_active && <span className="tag">达标保护中</span>}
                 </div>
                 <div className="pad od-stack g16">
                   <Metrics value={persona.growth} />
                   <small>
-                    她今天敢说“别来接我”，下周还敢吗？实线是当下的反差，虚线是慢慢养成的习惯。
+                    实线表示当前反差值，虚线表示长期习惯值。互动减少后，反差值会逐渐接近习惯值。
                   </small>
                   {persona.growth.paused_reason && (
                     <div className="notice alert">{persona.growth.paused_reason}</div>

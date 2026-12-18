@@ -312,11 +312,11 @@ export function Bindings({
           <summary>默认角色 <small>{allRule || platformRules.length ? `${platformRules.length + Number(!!allRule)} 条默认规则` : '沿用 AstrBot'}</small></summary>
           <div className="fallbackRow">
             <div className="fallbackInfo">
-              <b>跨平台通用</b>
+              <b>所有平台的默认角色</b>
               <span className="fine">
                 {allRule
                   ? `${names[allRule.persona_id] || allRule.persona_id}${allRule.label ? ` · ${allRule.label}` : ''}`
-                  : '沿用 AstrBot 原人格'}
+                  : '沿用 AstrBot 设置'}
               </span>
             </div>
             <div className="od-cluster">
@@ -336,7 +336,7 @@ export function Bindings({
                   disabled={!personas.length}
                   onClick={() => openCreate(chatType, 'all')}
                 >
-                  选默认角色
+                  设置默认角色
                 </button>
               )}
             </div>
@@ -344,7 +344,7 @@ export function Bindings({
 
           <div className="fallbackRow">
             <div className="fallbackInfo">
-              <b>平台例外</b>
+              <b>各平台的默认角色</b>
               {platformRules.length ? (
                 <div className="platformRuleList">
                   {platformRules.map((rule) => (
@@ -362,7 +362,7 @@ export function Bindings({
                   ))}
                 </div>
               ) : (
-                <span className="fine">想让某个平台用别的角色？在这里单独选。</span>
+                <span className="fine">可以为指定平台单独设置默认角色。</span>
               )}
             </div>
             <button
@@ -371,7 +371,7 @@ export function Bindings({
               disabled={!personas.length || uniquePlatforms.every(p => platformRules.some(rule => rule.platform === p))}
               onClick={() => openCreate(chatType, 'platform')}
             >
-              设置平台例外
+              添加平台设置
             </button>
           </div>
         </details>
@@ -399,7 +399,7 @@ export function Bindings({
 
         <div className="rows rulesGrid">
           {!!targetRows.length && <div className="dataGrid tableHead">
-            {['平台与机器人', targetNoun, '当前角色', '解除后用谁', '管理'].map((t) => (
+            {['平台与机器人', targetNoun, '当前角色', '解除后的角色', '管理'].map((t) => (
               <span key={t}>{t}</span>
             ))}
           </div>}
@@ -412,7 +412,7 @@ export function Bindings({
                 {r.label ? `${r.label} (${r.target_id})` : r.target_id}
               </Cell>
               <Cell label="当前角色">{names[r.persona_id]}</Cell>
-              <Cell label="解除后用谁"><small>{enabled ? r.unbind_fallback : 'AstrBot 原人格（已暂停反差）'}</small></Cell>
+              <Cell label="解除后的角色"><small>{enabled ? r.unbind_fallback : 'AstrBot 默认设置（反差已暂停）'}</small></Cell>
               <div className="od-cluster">
                 <button type="button" className="link" onClick={() => openEdit(r)}>
                   修改
@@ -443,7 +443,7 @@ export function Bindings({
         <div className="grow">
           <h1>对话绑定</h1>
           <p className="sub">
-            {selected && names[selected] ? `已为你选好「${names[selected]}」。` : '私聊可以因人而异。进了群，大家见到的是同一个角色。'}先看单独绑定，再看平台例外，最后用通用角色。
+            {selected && names[selected] ? `已为你选好「${names[selected]}」。` : '私聊可以分别设置角色，群聊中所有成员共用同一个角色。'}系统优先使用单独绑定的角色，其次是当前平台的默认角色，最后是所有平台的默认角色。
           </p>
         </div>
         <div className="actions od-row">
@@ -456,8 +456,8 @@ export function Bindings({
 
       {!personas.length && createPersona ? (
         <section className="card empty">
-          <h3>谁能见到这一面？</h3>
-          <p>先写一份角色档案，再决定让一个人知道，还是让整个群都看见。</p>
+          <h3>还没有可绑定的角色</h3>
+          <p>新建或导入角色档案后，就能为私聊和群聊指定角色。</p>
           <button className="primary" onClick={createPersona}>新建角色档案</button>
         </section>
       ) : <>{renderSection('private')}{renderSection('group')}</>}
@@ -477,7 +477,7 @@ export function Bindings({
           ) : (
             <fieldset className="od-stack g16" disabled={busy} onChange={() => {setAnswer(undefined); setError('')}}>
               {!query ? (
-                <Select label="使用哪份档案" value={persona} change={setPersona} options={names} />
+                <Select label="角色档案" value={persona} change={setPersona} options={names} />
               ) : (
                 <Select
                   label="对话类型"
@@ -629,7 +629,7 @@ export function Bindings({
 
       {plan && (
         <Modal
-          title="哪些对话会换角色？"
+          title="确认受影响的对话"
           danger={deleting}
           label={deleting ? '解除绑定' : '确认绑定'}
           close={() => setPlan(undefined)}

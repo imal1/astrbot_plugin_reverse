@@ -17,9 +17,9 @@ function normalize(raw: Settings): Settings {
 
 const labels = {
   enabled: '启用反差', command_enabled: '允许管理员使用聊天指令', notify_admin_on_error: '回复失败时私信管理员',
-  fusion_model_id: '合成设定的模型', eval_model_mode: '评估方式', eval_model_id: '评估模型',
+  fusion_model_id: '设定合成模型', eval_model_mode: '评估方式', eval_model_id: '评估模型',
   eval_every_turns: '每隔几轮评估', eval_idle_minutes: '停聊时长',
-  memory_linkage_enabled: '评估时参考往事', memory_source_id: '记忆插件',
+  memory_linkage_enabled: '评估时参考记忆', memory_source_id: '记忆插件',
 }
 const modes = { decision: 'AstrBot 决策模型', custom_llm: '指定聊天模型' }
 const keys = Object.keys(labels) as (keyof Settings)[]
@@ -49,7 +49,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
   if (evalLost) errors.eval_model_id = '原来的评估模型已不可用，请重新选择。'
   else if (!decision && !s.eval_model_id) errors.eval_model_id = models.length ? '请选择一个聊天模型来评估变化。' : '暂无聊天模型。请改用 AstrBot 决策模型，或先去 AstrBot 添加聊天模型。'
   for (const k of intervals) if (!Number.isSafeInteger(s[k]) || s[k] < 1) errors[k] = '请填大于或等于 1 的整数。'
-  if (s.memory_linkage_enabled && !s.memory_source_id) errors.memory_source_id = available.length ? '请选择记忆来源。' : '没找到可用的记忆。请检查「我会牢牢记住你」是否已安装并授权，或先关闭「评估时参考往事」。'
+  if (s.memory_linkage_enabled && !s.memory_source_id) errors.memory_source_id = available.length ? '请选择记忆来源。' : '没找到可用的记忆。请检查「我会牢牢记住你」是否已安装并授权，或先关闭「评估时参考记忆」。'
 
   function describe(k: keyof Settings, data: Settings) {
     const value = data[k]
@@ -99,7 +99,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
       <section className="card settingsGroup">
         <h2>插件与通知</h2>
         <div className="settingsRows">
-          <Toggle on={s.enabled} set={enabled => update({enabled})} hint="暂停时，所有聊天沿用 AstrBot 原人格。绑定和进度都留着，暂停的时间不计入养成。">{labels.enabled}</Toggle>
+          <Toggle on={s.enabled} set={enabled => update({enabled})} hint="暂停后，所有聊天沿用 AstrBot 原有的人格设置。绑定和进度会保留，暂停时间不计入养成。">{labels.enabled}</Toggle>
           <Toggle on={s.command_enabled} set={command_enabled => update({command_enabled})} hint="管理员可在聊天中发送 /reverse 查看角色，也可用子指令修改绑定。">{labels.command_enabled}</Toggle>
           <Toggle on={!!s.notify_admin_on_error} set={notify_admin_on_error => update({notify_admin_on_error})} hint="回复失败时，只私信当前对话的管理员。消息只有错误摘要，不含聊天原文，也不会转发到群里。">{labels.notify_admin_on_error}</Toggle>
           <details><summary>/reverse 指令一览</summary>
@@ -120,7 +120,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
         <h2>模型分工</h2>
         <div className="settingsRows">
           <div className="formRow">
-            <div><label htmlFor="fusion_model_id">合成设定的模型</label><small>选了原人格且反差低于 100% 时，它会把平日与另一面写成一份连贯的设定。</small></div>
+            <div><label htmlFor="fusion_model_id">设定合成模型</label><small>选择基础人格且反差值低于 100% 时，模型会合并基础人格与反差设定。</small></div>
             <div className="field">
               <select id="fusion_model_id" value={s.fusion_model_id ?? ''} onChange={e => update({ fusion_model_id: e.target.value || null })} aria-invalid={!!fusionLost}>
                 <option value="">沿用默认聊天模型</option>
@@ -131,9 +131,9 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
             </div>
           </div>
           <div className="formRow">
-            <div><b>评估变化的模型</b><small>依据你写的条件，判断这段对话会给角色留下多深的影响。</small></div>
+            <div><b>养成评估模型</b><small>按照评估条件，判断互动是否影响反差程度和习惯值。</small></div>
             <div className="field">
-              <div className="radioGroup" role="radiogroup" aria-label="评估变化的模型">
+              <div className="radioGroup" role="radiogroup" aria-label="养成评估模型">
                 {(['decision', 'custom_llm'] as const).map(mode => (
                   <label key={mode}><input type="radio" name="eval_model_mode" value={mode} checked={s.eval_model_mode === mode}
                     onChange={() => { setModelDrafts({...modelDrafts,[s.eval_model_mode]:s.eval_model_id}); update({eval_model_mode: mode, eval_model_id: modelDrafts[mode]}) }} />{modes[mode]}</label>
@@ -150,7 +150,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
             </div>
           </div>
           <div className="formRow">
-            <div><b>多久评估一次</b><small>每段对话按发言人分别计数。聊够轮数或停聊够久，满足一项就评估尚未处理的互动。</small></div>
+            <div><b>评估频率</b><small>每段对话按发言人分别计数。聊够轮数或停聊够久，满足一项就评估尚未处理的互动。</small></div>
             <div className="two">
               {intervals.map((k,i) => <div className="field" key={k}>
                 <label htmlFor={k}>{i ? '停聊几分钟后评估' : '每聊几轮评估'}</label>
@@ -162,11 +162,11 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
         </div>
       </section>
       <section className="card settingsGroup">
-        <h2>往事与权限</h2>
+        <h2>记忆与权限</h2>
         <div className="settingsRows">
           <Toggle on={s.memory_linkage_enabled} set={memory_linkage_enabled => update({memory_linkage_enabled})} hint="仅读取本次对话有权查看的记忆，不修改原记忆库。">{labels.memory_linkage_enabled}</Toggle>
           {s.memory_linkage_enabled && <div className="formRow">
-            <div><label htmlFor="memory_source_id">记忆插件</label><small>读不到记忆时，只看本次对话。用往事估算建档起点，需另行授权。</small></div>
+            <div><label htmlFor="memory_source_id">记忆插件</label><small>读不到记忆时只评估本次对话。建档时使用历史记忆需要单独授权。</small></div>
             <div className="field">
               <select id="memory_source_id" value={s.memory_source_id || ''} aria-invalid={!!errors.memory_source_id} onChange={e => update({memory_source_id: e.target.value || null})}>
                 <option value="">选择记忆来源</option>
@@ -207,7 +207,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
         await write('data.clear_all', {confirm_text: confirmText, impact_id: summary.impact_id})
         cleared()
       }}>
-        <p>将永久删除 {summary.personas} 份角色档案及其进度、{summary.bindings} 条对话绑定、{summary.records} 条养成手记和 {summary.caches} 份合成缓存。反差的设置会恢复默认，其他插件不受影响。</p>
+        <p>将永久删除 {summary.personas} 份角色档案及其进度、{summary.bindings} 条对话绑定、{summary.records} 条养成记录和 {summary.caches} 份合成缓存。反差的设置会恢复默认，其他插件不受影响。</p>
         <label className="field">请输入 CLEAR_ALL 确认永久删除<input autoComplete="off" spellCheck={false} value={confirmText} onChange={e => confirm(e.target.value)} /></label>
       </Modal>}
     </div>

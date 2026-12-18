@@ -75,9 +75,9 @@ export function ImportDialog({ state, write, close, saved }: Props) {
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
-            选一份本机的原人格
+            选择本机的基础人格
             <select value={base} onChange={(e) => select(e.target.value)}>
-              <option value="">只用另一面</option>
+              <option value="">不使用基础人格</option>
               {state.host_meta.base_personas.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -86,10 +86,10 @@ export function ImportDialog({ state, write, close, saved }: Props) {
             </select>
           </label>
           <b>
-            导入档位 · {stages[file.draft.stage ?? 'full'][0]} · {file.draft.examples.length} 组对白
+            导入档位 · {stages[file.draft.stage ?? 'full'][0]} · {file.draft.examples.length} 组对话示例
           </b>
           {file.draft.example_mode === 'disabled' && (
-            <p className="notice">示例对白已停用。问答仍会导入，日后可在「台词用哪一套」中启用。</p>
+            <p className="notice">对话示例已停用。导入后仍保留问答，可在「对话示例来源」中重新启用。</p>
           )}
           {file.growth.x != null && file.growth.h != null && (
             <p>
@@ -103,7 +103,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
           ))}
           <div className="raw">
             {file.draft.body}
-            <p>不变的底色　{file.draft.fixed_settings || '留空'}</p>
+            <p>固定设定　{file.draft.fixed_settings || '留空'}</p>
             {file.draft.examples.map((a, i) => (
               <p key={i}>
                 对方　{a.user}
@@ -111,7 +111,7 @@ export function ImportDialog({ state, write, close, saved }: Props) {
                 角色　{a.assistant}
               </p>
             ))}
-            <p>怎样才算动了心　{file.growth.guide || '留空'}</p>
+            <p>评估条件　{file.growth.guide || '留空'}</p>
             <p>
               反差范围 {percent(file.growth.min_degree)} 到 {percent(file.growth.max_degree)}
             </p>
@@ -219,12 +219,12 @@ export function More({
             副本名称
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          副本从原档位起步，保留上下限。绑定、名单、精确进度和手记都留在原档案里。
+          副本保留原档位和上下限。绑定、名单、精确进度和养成记录不会复制。
         </Modal>
       )}
       {panel === 'export' && (
         <Modal title="导出档案" close={close}>
-          <p>分享前，请检查正文、对白和养成条件里有没有私人信息。若无法下载，点文本框全选后复制即可。</p>
+          <p>分享前请检查设定、对话示例和评估条件里是否含有私人信息。若无法下载，点击文本框全选后复制。</p>
           <textarea
             aria-label="档案内容（JSON）"
             value={text}
@@ -248,7 +248,7 @@ export function More({
             removed()
           }}
         >
-          <p>删除后无法恢复。相关绑定、养成进度、{impact.records} 条手记和合成缓存也会一并删除。</p>
+          <p>删除后无法恢复。相关绑定、养成进度、{impact.records} 条养成记录和合成缓存也会一并删除。</p>
           <Metrics value={impact.progress ?? p.growth} />
           <ImpactList personas={state.personas} impact={impact} />
         </Modal>

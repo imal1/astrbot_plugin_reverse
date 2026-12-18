@@ -54,7 +54,7 @@ test('导入预览显示调整后的初始值、警告及纯文本正文，确�
   })
   expect(await screen.findByText('<b>文本</b>')).toBeTruthy()
   expect(screen.getByText('已按范围调整到 72%')).toBeTruthy()
-  expect(screen.getByText(/示例对白已停用/)).toBeTruthy()
+  expect(screen.getByText(/对话示例已停用/)).toBeTruthy()
   expect(screen.getByText('起始反差值 72% · 起始习惯值 72%')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('新档案名'), { target: { value: '另存' } })
   fireEvent.click(screen.getByText('导入为新档案'))
@@ -82,9 +82,9 @@ test('历史评估只预览，不同步档位，取消不创建', async () => {
     />,
   )
   fireEvent.change(screen.getByLabelText('本次读取范围'), { target: { value: 's' } })
-  fireEvent.click(screen.getByText('看看建议的起点'))
+  fireEvent.click(screen.getByText('预览初始进度'))
   expect(await screen.findByText('67.3%')).toBeTruthy()
-  for (const v of ['52.8%', '43%', '渐浓']) expect(screen.getByText(v)).toBeTruthy()
+  for (const v of ['52.8%', '43%', '上升']) expect(screen.getByText(v)).toBeTruthy()
   fireEvent.click(screen.getByText('取消'))
   expect(write).not.toHaveBeenCalled()
 })
@@ -160,7 +160,7 @@ test('彻底清除先列出实际范围，取消保留', async () => {
   mock({ personas: 2, bindings: 3, records: 42, caches: 1 })
   render(<SettingsPage state={state} write={write} dirty={vi.fn()} cleared={vi.fn()} />)
   fireEvent.click(screen.getByText('清空全部数据'))
-  expect(await screen.findByText(/42 条养成手记/)).toBeTruthy()
+  expect(await screen.findByText(/42 条养成记录/)).toBeTruthy()
   fireEvent.click(screen.getByText('取消'))
   expect(write).not.toHaveBeenCalled()
 })
@@ -228,7 +228,7 @@ test('插件设置支持出错时私聊管理员默认关闭、记忆联动改�
 
   // 记忆联动改名（需求 6）
   expect(screen.queryByText('允许只读联动')).toBeNull()
-  expect(screen.getByRole('switch', { name: '评估时参考往事' })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: '评估时参考记忆' })).toBeTruthy()
   expect(screen.getByText(/不修改原记忆库/)).toBeTruthy()
 
   // Issue #23：旧配置缺失 notify_admin_on_error 时默认关闭，开启后提交持久化

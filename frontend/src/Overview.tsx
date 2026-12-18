@@ -9,7 +9,7 @@ export const unhealthy = (p: Snapshot['personas'][number]) =>
   !!p.growth.paused_reason || !!p.fusion_cache.last_error || ['degraded', 'failed'].includes(p.fusion_cache.status)
 
 export function growthStatus(p: Snapshot['personas'][number], enabled: boolean) {
-  if (!p.growth.enabled) return '养成未开'
+  if (!p.growth.enabled) return '未开启'
   return !enabled || p.growth.paused_reason ? '已暂停' : '养成中'
 }
 
@@ -19,7 +19,7 @@ export function Overview({ state, open, upload, bind }: {
   upload: () => void
   bind: (id: string) => void
 }) {
-  const [filter, setFilter] = useState('返回档案列表')
+  const [filter, setFilter] = useState('全部')
   const [query, setQuery] = useState('')
   const items = state.personas.filter((p) => {
     if (!p.name.toLowerCase().includes(query.trim().toLowerCase())) return false
@@ -41,9 +41,9 @@ export function Overview({ state, open, upload, bind }: {
   if (!state.personas.length) return (
     <section className="welcome">
       <img src={logo} alt="" />
-      <h1>星期五，她没有回家</h1>
-      <p>席上，她说搭他的车不合适。地铁开了十三站，她在心里跟他走了十三站。<br />到了年末，还是那家酒店。这回她没问谁顺路。</p>
-      <p className="sub">写下角色的另一面。可以先试聊，绑定对话后才会影响日常聊天。</p>
+      <h1>创建第一个角色档案</h1>
+      <p>为不同的私聊和群聊设置角色的说话方式和行为习惯。<br />可以直接使用反差设定，也可以结合 AstrBot 的基础人格。</p>
+      <p className="sub">先试聊，再绑定对话。未绑定时不会影响正常聊天。</p>
       {actions}
     </section>
   )
@@ -56,7 +56,7 @@ export function Overview({ state, open, upload, bind }: {
       <section className="card persons">
         <div className="bar subnav">
           <div className="filters" role="group" aria-label="按状态筛选">
-            {['返回档案列表', '已绑定', '未绑定', '养成中', '需处理'].map((f) => (
+            {['全部', '已绑定', '未绑定', '养成中', '需处理'].map((f) => (
               <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>
             ))}
           </div>
@@ -64,7 +64,7 @@ export function Overview({ state, open, upload, bind }: {
         </div>
         <div className="rows">
           {!!items.length && <div className="dataGrid tableHead">
-            {['档案名', '平日模样', '当前反差值', '自动养成', '用在哪些对话', '管理'].map((t) => <span key={t}>{t}</span>)}
+            {['档案名', '基础人格', '当前反差值', '自动养成', '绑定范围', '管理'].map((t) => <span key={t}>{t}</span>)}
           </div>}
           {items.map((p) => {
             const scope = range(state.bindings, p.id)
@@ -73,16 +73,16 @@ export function Overview({ state, open, upload, bind }: {
                 <span className="avatar" aria-hidden="true">{Array.from(p.name)[0]}</span>
                 <span>{p.name}{unhealthy(p) && <small className="err">需处理</small>}</span>
               </button>
-              <Cell label="平日模样">{p.base_persona_id ? state.host_meta.base_personas.find((b) => b.id === p.base_persona_id)?.name || '原人格失效' : '只用另一面'}</Cell>
+              <Cell label="基础人格">{p.base_persona_id ? state.host_meta.base_personas.find((b) => b.id === p.base_persona_id)?.name || '基础人格失效' : '不使用基础人格'}</Cell>
               <Cell label="当前反差值">{p.base_persona_id ? <>{percent(p.growth.x)} <small>{stages[stageOf(p.growth.x)][0]}</small></> : '—'}</Cell>
               <Cell label="自动养成">{growthStatus(p, state.settings.enabled)}</Cell>
-              <Cell label="用在哪些对话"><button className="link" onClick={() => bind(p.id)}>{scope === '未绑定' ? '绑定对话' : scope}</button></Cell>
+              <Cell label="绑定范围"><button className="link" onClick={() => bind(p.id)}>{scope === '未绑定' ? '绑定对话' : scope}</button></Cell>
               <button className="link editLink" onClick={() => open(p.id)}>修改</button>
             </div>
           })}
           {!items.length && <div className="empty">
             <h3>没找到相符的档案</h3>
-            <button className="link" onClick={() => { setQuery(''); setFilter('返回档案列表') }}>显示全部档案</button>
+            <button className="link" onClick={() => { setQuery(''); setFilter('全部') }}>清除搜索和筛选</button>
           </div>}
         </div>
       </section>

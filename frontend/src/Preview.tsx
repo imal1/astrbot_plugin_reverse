@@ -67,7 +67,7 @@ export function Preview({
   async function submit() {
     const question = text.trim()
     if (pending || busy) return
-    if (!question) return setError('先写一句想问的话。')
+    if (!question) return setError('请输入试聊消息。')
     const excess = count(question) - 500
     if (excess > 0) return setError(`每条最多 500 字，还需删掉 ${excess} 字。`)
     const current = ++sequence.current
@@ -94,7 +94,7 @@ export function Preview({
       <div className="preview" id="preview">
         <div className="bar">
           <div className="tabs od-row">
-            {['试聊', '本次设定', '两版原文'].map((t) => (
+            {['试聊', '本次设定', '查看原文'].map((t) => (
               <button
                 key={t}
                 aria-pressed={t === tab}
@@ -113,7 +113,7 @@ export function Preview({
           {draft.base_persona_id ? (
             <select
               className="grow"
-              aria-label="试试哪一档"
+              aria-label="试聊档位"
               value={stage}
               onChange={(e) => switchStage(e.target.value as Stage | '')}
             >
@@ -123,7 +123,7 @@ export function Preview({
               <StageOptions />
             </select>
           ) : (
-            <span>只用另一面</span>
+            <span>仅用反差设定</span>
           )}
           {tab === '试聊' && (
             <button className="quiet end" disabled={!pending && !messages.length} onClick={() => clear()}>
@@ -147,15 +147,15 @@ export function Preview({
             正在准备本次试聊…
           </div>
         )}
-        {tab === '两版原文' ? (
+        {tab === '查看原文' ? (
           <div className="pad compare">
             {draft.base_persona_id && <>
-              <h3>平日的模样 · {base?.name ?? '已失效'}</h3>
+              <h3>基础人格 · {base?.name ?? '已失效'}</h3>
               {base && <p className="raw">{base.body}</p>}
             </>}
-            <h3>藏起的那一面</h3>
+            <h3>反差设定</h3>
             <p className="raw">{draft.body}</p>
-            <h3>不变的底色</h3>
+            <h3>固定设定</h3>
             <p className="raw">{draft.fixed_settings || '留空'}</p>
           </div>
         ) : tab === '本次设定' ? (
@@ -171,15 +171,15 @@ export function Preview({
                 <h3>本次正文 · {sources[result.source]}</h3>
                 <p className="raw">{result.body}</p>
                 <h3>
-                  送给模型的示例 · 平日 {result.base_count} 组 / 另一面 {result.reverse_count} 组
+                  对话示例 · 基础人格 {result.base_count} 组 / 反差设定 {result.reverse_count} 组
                 </h3>
                 {result.examples.length === 0
                   ? draft.example_mode === 'disabled'
-                    ? '示例对白已停用'
+                    ? '对话示例已停用'
                     : '没有可用的完整问答'
                   : result.examples.map((pair, i) => (
                       <p className="raw" key={i}>
-                        <b>{pair.source === 'base' ? '平日' : '另一面'}</b>
+                        <b>{pair.source === 'base' ? '基础人格' : '反差设定'}</b>
                         <br />
                         对方　{pair.user}
                         <br />
@@ -195,10 +195,10 @@ export function Preview({
               <ConversationContent className="od-stack pad g16">
                 {!messages.length && !pending && (
                   <div className="empty">
-                    <h3>想和{draft.name || '这个角色'}聊点什么？</h3>
+                    <h3>和{draft.name || '这个角色'}试聊</h3>
                     {draft.base_persona_id && <p>{stages[stage || stageOf(value)][2]}。</p>}
                     <p>试聊会调用聊天模型，可能产生费用。</p>
-                    {draft.base_persona_id && <p>换档会清空这段试聊。还没发的那句，留给下一档。</p>}
+                    {draft.base_persona_id && <p>切换档位会清空试聊记录，保留尚未发送的消息。</p>}
                   </div>
                 )}
                 {[...messages, ...(pending ? [{ user: pending, assistant: '正在输入…' }] : [])].map(
@@ -225,7 +225,7 @@ export function Preview({
               <PromptInputTextarea
                 aria-label="试聊消息"
                 rows={2}
-                placeholder="比如，今晚还去接你吗？"
+                placeholder="输入一条消息，试试角色会怎么回复"
                 value={text}
                 disabled={!!pending}
                 onChange={(e) => {
