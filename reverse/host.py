@@ -135,6 +135,9 @@ class AstrHost:
         event.set_extra("selected_provider", model)
         # selected_model 是提供商内部的模型名，不能沿用 WebChat 的手选值。
         event.set_extra("selected_model", None)
+        # 排队时提供商可能被移除。原生人格尚未解析时避免向会话显示提供商 ID。
+        if not event.get_extra("persona_custom_error_message"):
+            event.set_extra("persona_custom_error_message", "本轮请求已停止。")
 
     async def generate(self, model, system, prompt, contexts):
         response = await self.context.llm_generate(

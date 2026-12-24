@@ -206,6 +206,7 @@ async def test_missing_dedicated_model_stops_before_fusion_and_warns_admin(
     assert not host.calls
     state = (await call())["data"]
     assert "专用模型" in state["diagnostics"][0]["message"]
+    assert DRAFT["name"] in state["diagnostics"][0]["message"]
     assert state["personas"][0]["fusion_cache"]["last_error"]["code"] == "missing_model"
     assert state["personas"][0]["model_id"] == "alpha"
     assert host.notify_admins.await_count == int(notify)
@@ -213,7 +214,11 @@ async def test_missing_dedicated_model_stops_before_fusion_and_warns_admin(
         platform, message, umo, _ = host.notify_admins.await_args.args
         assert platform == "qq1" and umo == e.unified_msg_origin
         assert "专用模型" in message
-        assert "alpha" not in message and "在吗" not in message
+        assert (
+            "alpha" not in message
+            and "在吗" not in message
+            and DRAFT["name"] not in message
+        )
     await call("fusion.rebuild")
     assert not host.calls
 
@@ -465,15 +470,27 @@ async def test_fallback_changes_only_in_current_message_snapshot(
         assert snapshot == shared and e.get_extra("selected_provider") == "manual"
 
 
+@pytest.mark.parametrize("phase", ["select", "verify", "run"])
 async def test_unrelated_chat_does_not_hide_failed_personas_admin_warning(
-    api, call, models
+    api, call, models, phase
 ):
     await bind(call)
     await bind(call, "beta", "private")
     e = turn()
+    if phase == "select":
+        models.pop(1)
     await api.select_model(e)
-    await api.apply(e, req())
-    await api.finish_model(e, "error", Obj(role="err", completion_text="secret"))
+    if phase == "select":
+        models.append({"id": "alpha", "name": "alpha"})
+    else:
+        if phase == "verify":
+            e.set_extra("selected_provider", "chat")
+        await api.apply(e, req())
+        if phase == "run":
+            await api.finish_model(
+                e, "error", Obj(role="err", completion_text="secret")
+            )
+    e.stop_event.assert_called_once()
     for group in ("", "1"):
         e = turn(group)
         await api.select_model(e)
@@ -481,3 +498,110 @@ async def test_unrelated_chat_does_not_hide_failed_personas_admin_warning(
         await api.finish_model(e, "completed", Obj(role="assistant"))
         warnings = (await call())["data"]["diagnostics"]
         assert bool(warnings) == (group == "")
+
+
+async def test_clear_missing_model_clears_admin_warning(api, call, models):
+    p = await bind(call)
+    models.pop(1)
+    e = turn()
+    await api.select_model(e)
+    e.stop_event.assert_called_once()
+    result = await call(
+        "persona.update",
+        {"id": p["id"], "content_revision": p["content_revision"], "model_id": None},
+    )
+    assert not result["data"]["diagnostics"]
+    assert not result["data"]["personas"][0]["fusion_cache"]["last_error"]
+
+
+async def test_selected_provider_id_is_never_normalized(api, call, host, models):
+    models.append({"id": "chat ", "name": "带空格的提供商"})
+    p = await bind(call, "chat ")
+    assert p["model_id"] == "chat "
+    e = turn()
+    await api.select_model(e)
+    await api.apply(e, req())
+    assert e.get_extra("selected_provider") == "chat "
+    host.results = ["试聊回复"]
+    result = await call("preview.chat", {"draft": p, "user_message": "在吗"})
+    assert result["ok"] and host.calls[0][0] == "chat "
+    models.pop()
+    e = turn()
+    await api.select_model(e)
+    e.stop_event.assert_called_once()
+
+
+@pytest.mark.parametrize("action", ["replace", "delete"])
+async def test_outdated_run_cannot_change_current_model_alerts(
+    api, call, models, action
+):
+    p = await bind(call)
+    old = turn()
+    await api.select_model(old)
+    await api.apply(old, req())
+    if action == "delete":
+        assert (await call("persona.delete", {"persona_id": p["id"]}))["ok"]
+        await api.finish_model(old, "error", Obj(role="err", completion_text="stale"))
+        assert not (await call())["data"]["diagnostics"]
+    else:
+        edit = {
+            "id": p["id"],
+            "content_revision": p["content_revision"],
+            "model_id": "beta",
+        }
+        assert (await call("persona.update", edit))["ok"]
+        current = turn()
+        await api.select_model(current)
+        await api.apply(current, req())
+        await api.finish_model(
+            current, "error", Obj(role="err", completion_text="secret")
+        )
+        await api.finish_model(old, "completed", Obj(role="assistant"))
+        assert (await call())["data"]["diagnostics"]
+
+
+async def test_no_unfused_reply_after_content_changes_during_model_outage(
+    api, call, host, models
+):
+    p = await bind(call, **DRAFT)
+    e = turn()
+    await api.select_model(e)
+    future = asyncio.Future()
+    host.results = [future]
+    request = req()
+    task = asyncio.create_task(api.apply(e, request))
+    async with asyncio.timeout(1):
+        while not host.calls:
+            await asyncio.sleep(0)
+    edit = {"id": p["id"], "content_revision": p["content_revision"], "body": "新设定"}
+    assert (await call("persona.update", edit))["ok"]
+    future.set_exception(TimeoutError())
+    await task
+    e.stop_event.assert_called_once()
+    assert request.system_prompt == "关系"
+    assert "专用模型" in (await call())["data"]["diagnostics"][0]["message"]
+
+
+async def test_provider_removed_while_queued_without_request_or_runner_hooks(
+    api, call, host, models
+):
+    await bind(call)
+    await call("settings.update", {"notify_admin_on_error": True})
+    host.notify_admins = AsyncMock()
+    e = turn()
+
+    async def pipeline():
+        await api.select_model(e)
+        models.pop(1)
+        # AstrBot 在构建请求前发现提供商已被移除，不再调用后续两个钩子。
+        e.set_extra("_llm_error_code", "providerNotFound")
+        e.set_extra("_llm_error_message", "provider alpha missing")
+
+    await asyncio.create_task(pipeline())
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert e.get_extra("persona_custom_error_message")
+    assert "alpha" not in e.get_extra("persona_custom_error_message")
+    host.notify_admins.assert_awaited_once()
+    assert "alpha" not in str(host.notify_admins.await_args)
+    assert "专用模型" in (await call())["data"]["diagnostics"][0]["message"]

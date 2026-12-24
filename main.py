@@ -60,6 +60,7 @@ class ReversePlugin(Star):
         self.service.terminated = True
         tasks = [
             self.maintenance,
+            *self.service.model_notices,
             *self.service.evaluation.jobs,
             *self.service.fusion.jobs.values(),
         ]

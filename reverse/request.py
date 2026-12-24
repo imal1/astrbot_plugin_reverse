@@ -88,7 +88,10 @@ def scene_target(event):
 async def fail_request(event, diagnose, notify=None, *, model=False):
     # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。
     event.stop_event()
-    diagnose(MODEL_ERROR if model else DIAGNOSTIC)
+    if model and (selected := event.get_extra(MODEL_KEY)):
+        diagnose(MODEL_ERROR, ("model", selected[0]))
+    else:
+        diagnose(MODEL_ERROR if model else DIAGNOSTIC)
     if notify:
         try:
             await notify("反差 · " + MODEL_ERROR if model else ADMIN_NOTICE)

@@ -74,7 +74,8 @@ def config(draft, bases, prior=None, preview=False, *, models=()):
     data = {**(prior or {}), **draft}
     model = data.get("model_id")
     if model is not None:
-        model = string(model, "model_id", required=True)
+        # AstrBot 用原始 ID 查找提供商，校验时不能把相近 ID 合并。
+        string(model, "model_id", required=True)
         if missing_model(model, models):
             raise Invalid("model_id", "专用模型不可用，请重新选择或改用通用模型。")
     base = string(
