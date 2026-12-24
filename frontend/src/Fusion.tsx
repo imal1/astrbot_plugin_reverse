@@ -36,12 +36,13 @@ export function StageOptions({ persona }: { persona?: Persona }) {
 export function Cache({ persona: p, write }: { persona: Persona; write?: Write }) {
   const [action, select] = useState('')
   const c = p.fusion_cache
+  const stopped = p.model_id && c.last_error && c.last_error.code !== 'missing_base'
   return (
     <div className="od-stack g8">
       <div className="od-row wrap">
         <b>当前聊天设定</b>
         <span className={'tag ' + (c.last_error ? 'amber' : '')}>
-          {status[c.status]} · {sources[c.source]}
+          {stopped ? '专用模型不可用' : status[c.status] + ' · ' + sources[c.source]}
         </span>
         {c.fused_x != null && <small>上次合成时的反差 {percent(c.fused_x)}</small>}
       </div>
@@ -65,7 +66,8 @@ export function Cache({ persona: p, write }: { persona: Persona; write?: Write }
             select('')
           }}
         >
-          只处理「{p.name}」的聊天设定。原文、绑定和进度不变。合成失败且没有缓存时，暂用反差设定。
+          只处理「{p.name}」的聊天设定。原文、绑定和进度不变。
+          {p.model_id ? '专用模型合成失败时会暂停回复。' : '合成失败且没有缓存时，暂用反差设定。'}
         </Modal>
       )}
     </div>

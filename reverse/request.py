@@ -1,4 +1,10 @@
-"""限定到宿主已解析的人格正文和开场示例。"""
+"""本轮选模与宿主已解析的人格正文和开场示例。"""
+
+MODEL_KEY = "astrbot_plugin_reverse.model"
+MODEL_ERROR = (
+    "专用模型不可用或本轮选模已变化，已停止本次请求。"
+    "请检查档案的专用模型，或改用通用模型。"
+)
 
 DIAGNOSTIC = "人格段或开场示例归属不明，已停止本次请求。请检查其他插件的提示词改写。"
 ADMIN_NOTICE = (
@@ -9,6 +15,10 @@ ADMIN_NOTICE = (
 
 class Incompatible(Exception):
     """不能可靠定位原生内容时终止本轮。"""
+
+
+class ModelUnavailable(Exception):
+    """当前请求无法使用档案指定的模型。"""
 
 
 def persona_tag(body):
@@ -75,13 +85,13 @@ def scene_target(event):
     return None
 
 
-async def fail_request(event, diagnose, notify=None):
+async def fail_request(event, diagnose, notify=None, *, model=False):
     # 宿主会捕获钩子异常后继续运行，必须先明确禁止发送。
     event.stop_event()
-    diagnose(DIAGNOSTIC)
+    diagnose(MODEL_ERROR if model else DIAGNOSTIC)
     if notify:
         try:
-            await notify()
+            await notify("反差 · " + MODEL_ERROR if model else ADMIN_NOTICE)
         except Exception:  # noqa: BLE001, S110 - 通知失败只保留本地诊断，禁止回退原会话
             pass
     return False
@@ -115,6 +125,8 @@ async def handle_request(
                 return False
             body, pairs = result
         replace_persona(req, original, examples, body, pairs)
+    except ModelUnavailable:
+        return await fail_request(event, diagnose, notify, model=True)
     except Exception:  # noqa: BLE001 - 宿主和第三方插件异常必须阻止混合请求
         return await fail_request(event, diagnose, notify)
     return True

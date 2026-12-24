@@ -44,10 +44,10 @@ def check_revision(expected, actual):
         raise Invalid("version", "数据已变化，请刷新并重新核对。", "version_conflict")
 
 
-def save(state, data, bases, create):
+def save(state, data, bases, create, *, models=()):
     items = state["personas"]
     prior = None if create else find(items, data.get("id"))
-    cfg = config(data, bases, prior)
+    cfg = config(data, bases, prior, models=models)
     if any(p is not prior and p["name"] == cfg["name"] for p in items):
         raise Invalid("name", "已有同名反差人格，请修改名称。")
     if create:
@@ -62,7 +62,8 @@ def save(state, data, bases, create):
     else:
         check_revision(data.get("content_revision"), prior["content_revision"])
         if any(
-            prior[k] != cfg[k] for k in ("body", "base_persona_id", "fixed_settings")
+            prior.get(k) != cfg[k]
+            for k in ("body", "base_persona_id", "fixed_settings", "model_id")
         ):
             prior["cache_revision"] += 1
     prior.update(cfg, updated_at=now(), content_revision=prior["content_revision"] + 1)

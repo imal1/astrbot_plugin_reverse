@@ -110,6 +110,32 @@ class AstrHost:
                 continue
         return sent
 
+    def pin_model(self, event, model):
+        """只改当前消息。AstrBot 在 on_llm_request 之前就已选好提供商。"""
+        config = self.context.get_config(umo=event.unified_msg_origin)
+        agent = config.get("agent", {})
+        if agent.get("runtime", "astrbot") != "astrbot":
+            raise ValueError("当前运行时无法指定聊天模型。")
+        options = agent.get("config", {}).get("model", {})
+        if options.get("fallback_provider_ids"):
+            from astrbot.core.config.runtime import current_message_config
+            from astrbot.core.platform.astr_message_event import current_message_event
+
+            # 只有调度器为本条消息创建的独立快照可以关闭备用模型。
+            scope = current_message_config.get()
+            if (
+                scope is None
+                or not scope.active
+                or scope.umo != event.unified_msg_origin
+                or scope.config is not config
+                or current_message_event.get() is not event
+            ):
+                raise ValueError("无法隔离本轮的备用模型。")
+            options["fallback_provider_ids"] = []
+        event.set_extra("selected_provider", model)
+        # selected_model 是提供商内部的模型名，不能沿用 WebChat 的手选值。
+        event.set_extra("selected_model", None)
+
     async def generate(self, model, system, prompt, contexts):
         response = await self.context.llm_generate(
             chat_provider_id=model,
