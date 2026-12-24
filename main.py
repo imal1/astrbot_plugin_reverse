@@ -29,6 +29,10 @@ class ReversePlugin(Star):
             response, status_code=status, headers={"Cache-Control": "no-store"}
         )
 
+    @filter.on_waiting_llm_request(priority=-100)
+    async def select_reverse_model(self, event: AstrMessageEvent):
+        await self.service.select_model(event)
+
     @filter.on_llm_request(priority=-100)
     async def apply_reverse(self, event: AstrMessageEvent, req: ProviderRequest):
         await self.service.apply(event, req)
@@ -37,6 +41,12 @@ class ReversePlugin(Star):
     async def evaluate_reverse(self, event: AstrMessageEvent, resp: LLMResponse):
         if resp.role == "assistant" and not resp.tools_call_name:
             self.service.evaluation.complete(event, resp.completion_text)
+
+    @filter.on_agent_done(priority=-100)
+    async def finish_reverse_model(
+        self, event: AstrMessageEvent, run_context, resp: LLMResponse | None
+    ):
+        await self.service.finish_model(event, run_context.run_end_reason, resp)
 
     # execute 在同一事务中检查管理员范围，插件管理员无需 AstrBot 全局权限。
     @filter.command("reverse")
@@ -50,6 +60,7 @@ class ReversePlugin(Star):
         self.service.terminated = True
         tasks = [
             self.maintenance,
+            *self.service.model_notices,
             *self.service.evaluation.jobs,
             *self.service.fusion.jobs.values(),
         ]

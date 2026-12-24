@@ -104,7 +104,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
   }
   return (
     <div className="adminStack preferences">
-      <header className="hero"><h1>全局设置</h1><span className="sub">这里的设置对所有档案生效</span></header>
+      <header className="hero"><h1>全局设置</h1><span className="sub">可在角色档案中单独指定模型</span></header>
       <section className="card settingsGroup">
         <h2>插件与通知</h2>
         <div className="settingsRows">
@@ -139,8 +139,9 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
         </div>
       </section>
       <section className="card settingsGroup">
-        <h2>模型分工</h2>
+        <h2>通用模型</h2>
         <div className="settingsRows">
+          <small>未设专用模型时，正式聊天沿用 AstrBot 的会话选择，试聊用默认聊天模型，合成和评估用下方设置。评估频率适用于所有档案。</small>
           <div className="formRow">
             <div><label htmlFor="fusion_model_id">设定合成模型</label><small>选择基础人格且反差值低于 100% 时，模型会合并基础人格与反差设定。</small></div>
             <div className="field">
@@ -186,7 +187,7 @@ export function SettingsPage({ state, write, dirty, cleared }: Management & { cl
       <section className="card settingsGroup">
         <h2>记忆与权限</h2>
         <div className="settingsRows">
-          <Toggle on={s.memory_linkage_enabled} set={memory_linkage_enabled => update({memory_linkage_enabled})} hint="仅读取本次对话有权查看的记忆，不修改原记忆库。">{labels.memory_linkage_enabled}</Toggle>
+          <Toggle on={s.memory_linkage_enabled} set={memory_linkage_enabled => update({memory_linkage_enabled})} hint="只把当前对话有权查看的记忆交给评估模型，不修改原记忆库。记忆插件仍使用自己的模型。">{labels.memory_linkage_enabled}</Toggle>
           {s.memory_linkage_enabled && <div className="formRow">
             <div><label htmlFor="memory_source_id">记忆插件</label><small>读不到记忆时只评估本次对话。建档时使用历史记忆需要单独授权。</small></div>
             <div className="field">

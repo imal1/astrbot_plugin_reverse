@@ -6,11 +6,19 @@ import hmac
 import json
 import sqlite3
 from copy import deepcopy
+from functools import partial
 from time import monotonic
 
 from . import evaluate, growth, memory, personas, render, scenes, sharing
+from .request import (
+    MODEL_KEY,
+    ModelUnavailable,
+    fail_request,
+    handle_request,
+    scene_from,
+)
 from .storage import Store
-from .validation import Invalid, find, string
+from .validation import Invalid, find, missing_model, string
 
 
 def initial_state():
@@ -52,10 +60,13 @@ class Reverse:
         with self.store.transaction(write=True) as (state, _):
             for key, value in initial_state()["settings"].items():
                 state["settings"].setdefault(key, value)
+            for p in state["personas"]:
+                p.setdefault("model_id", None)
         self.terminated = False
         self.diagnostics = {}
         self.suggestions = {}
         self.pending = {}
+        self.model_notices = set()
         self.fusion = render.Fusion(self)
         self.evaluation = evaluate.Evaluation(self)
 
@@ -78,6 +89,16 @@ class Reverse:
             self.diagnostics[category] = {"status": "error", "message": message}
         else:
             self.diagnostics.pop(category, None)
+
+    def admin_diagnostics(self, state):
+        # 仅在管理页标明出错的档案，管理员私信仍使用脱敏摘要。
+        names = {("model", p["id"]): p["name"] for p in state["personas"]}
+        return [
+            dict(item, message=f"「{names[key]}」{item['message']}")
+            if key in names
+            else item
+            for key, item in self.diagnostics.items()
+        ]
 
     def authorized(self, username):
         admin = self.host.admin
@@ -112,7 +133,11 @@ class Reverse:
         items = []
         for p in state["personas"]:
             cache = self.fusion.inspect(
-                state, db, p, render.base_of(p, meta["base_personas"])
+                state,
+                db,
+                p,
+                render.base_of(p, meta["base_personas"]),
+                models=meta["chat_models"],
             )
             cache.pop("text", None)
             reason = (
@@ -133,7 +158,7 @@ class Reverse:
             personas=items,
             bindings=scenes.describe(state),
             host_meta=meta,
-            diagnostics=list(self.diagnostics.values()),
+            diagnostics=self.admin_diagnostics(state),
             clear_summary=self.summary(state, db),
         )
 
@@ -164,7 +189,11 @@ class Reverse:
             return None
         if action in ("persona.import", "persona.duplicate"):
             return sharing.create(
-                state, data, self.host.bases(), action == "persona.duplicate"
+                state,
+                data,
+                self.host.bases(),
+                action == "persona.duplicate",
+                models=self.host.providers(),
             )
         if action == "memory.history_init_confirm":
             return memory.confirm(self, state, data)
@@ -181,7 +210,11 @@ class Reverse:
                 None,
             )
             p = personas.save(
-                state, data, self.host.bases(), action == "persona.create"
+                state,
+                data,
+                self.host.bases(),
+                action == "persona.create",
+                models=self.host.providers(),
             )
             if before is not None and before != p["cache_revision"]:
                 db.execute("DELETE FROM fusion_cache WHERE persona_id=?", (p["id"],))
@@ -404,7 +437,14 @@ class Reverse:
                         self.diagnose(None, "memory")
                     if action == "persona.delete":
                         self.diagnose(None, ("evaluation", data["persona_id"]))
-                    answer["data"]["diagnostics"] = list(self.diagnostics.values())
+                        self.diagnose(None, ("model", data["persona_id"]))
+                    if action == "persona.update" or (
+                        action == "growth.set_stage" and "draft" in data
+                    ):
+                        self.diagnose(None, ("model", answer["data"]["selected_id"]))
+                    answer["data"]["diagnostics"] = self.admin_diagnostics(
+                        answer["data"]
+                    )
                 if action == "data.clear_all" and not answer["idempotent_replay"]:
                     self.evaluation.last.clear()
                     self.diagnostics.clear()
@@ -464,43 +504,118 @@ class Reverse:
         except sqlite3.Error:
             return failure("internal_error", "无法访问反差数据，请检查插件目录后重试。")
 
-    async def apply(self, event, req):
-        from .request import ADMIN_NOTICE, fail_request, handle_request, scene_from
-
-        # 宿主可能为同一事件多次构造请求，不能沿用上一次的评估资格。
-        if event.get_extra(evaluate.KEY):
-            event.set_extra(evaluate.KEY, None)
-        scene = scene_from(event)
-        if (
-            self.terminated
-            or not scene
-            or event.get_extra("astrbot_plugin_reverse.command")
-        ):
+    async def notify(self, event, message):
+        if self.terminated or not hasattr(self.host, "notify_admins"):
             return
-
-        async def notify():
-            if self.terminated or not hasattr(self.host, "notify_admins"):
-                return
-            settings = self.store.read()["settings"]
-            if not settings.get("notify_admin_on_error", False):
-                return
+        settings = self.store.read()["settings"]
+        if settings.get("notify_admin_on_error", False):
             await self.host.notify_admins(
-                scene["platform_instance_id"],
-                ADMIN_NOTICE,
+                event.get_platform_id(),
+                message,
                 getattr(event, "unified_msg_origin", None),
                 settings,
             )
 
+    def bound_persona(self, state, scene, event, *, select=False):
+        p = None
+        if state["settings"]["enabled"]:
+            pid = scenes.resolve(state["bindings"], scene)
+            if pid:
+                p = find(state["personas"], pid)
+        model = p and p.get("model_id")
+        choice = (p["id"], model) if model else None
+        if select and model:
+            event.set_extra(MODEL_KEY, choice)
+        if model and missing_model(model, self.host.providers()):
+            raise ModelUnavailable
+        if select and model:
+            self.host.pin_model(event, model)
+        # 排队、融合或解析原生人格期间，绑定和专用模型都可能发生变化。
+        if event.get_extra(MODEL_KEY) != choice:
+            # 绑定或模型已更换，只提示本轮中断，不能把旧请求故障记到新配置上。
+            if event.get_extra(MODEL_KEY):
+                event.set_extra(MODEL_KEY, None)
+            raise ModelUnavailable
+        if model and event.get_extra("selected_provider") != model:
+            raise ModelUnavailable
+        return p
+
+    def chat_scene(self, event):
+        if not self.terminated and not event.get_extra(
+            "astrbot_plugin_reverse.command"
+        ):
+            return scene_from(event)
+
+    async def select_model(self, event):
+        scene = self.chat_scene(event)
+        if not scene:
+            return
+        try:
+            p = self.bound_persona(self.store.read(), scene, event, select=True)
+            if p and p.get("model_id") and (pipeline := asyncio.current_task()):
+                pipeline.add_done_callback(partial(self.check_queued_model, event))
+        except Exception:  # noqa: BLE001 - 选模失败不能放行到默认提供商
+            await fail_request(
+                event, self.diagnose, partial(self.notify, event), model=True
+            )
+
+    def check_queued_model(self, event, pipeline):
+        # AstrBot 4.30.4 每条消息一个任务。排队后选模失败会跳过请求和结束钩子。
+        if (
+            self.terminated
+            or pipeline.cancelled()
+            or event.get_extra("_llm_error_code")
+            not in ("providerNotFound", "invalidProviderType", "blockedProvider")
+        ):
+            return
+        job = asyncio.create_task(self.finish_model(event, "error", None))
+        self.model_notices.add(job)
+        job.add_done_callback(self.model_notices.discard)
+
+    async def finish_model(self, event, reason, resp):
+        selected = event.get_extra(MODEL_KEY)
+        if not selected:
+            return
+        if reason == "error" and resp is not None and resp.role == "err":
+            resp.completion_text = "本轮请求失败。"
+        # 只处理当前档案、当前模型的结果，防止旧请求改写新模型的诊断。
+        category = ("model", selected[0])
+        if reason != "error" and category not in self.diagnostics:
+            return
+        if not any(
+            (p["id"], p.get("model_id")) == selected
+            for p in self.store.read()["personas"]
+        ):
+            return
+        if reason == "completed":
+            self.diagnose(None, category)
+        if reason != "error":
+            return
+        event.set_extra(evaluate.KEY, None)
+        await fail_request(
+            event, self.diagnose, partial(self.notify, event), model=True
+        )
+
+    async def apply(self, event, req):
+        # 宿主可能为同一事件多次构造请求，不能沿用上一次的评估资格。
+        if event.get_extra(evaluate.KEY):
+            event.set_extra(evaluate.KEY, None)
+        scene = self.chat_scene(event)
+        if not scene:
+            return
+
+        notify = partial(self.notify, event)
         try:
             with self.store.transaction(write=True) as (state, _):
-                if not state["settings"]["enabled"]:
-                    return
-                if scene not in state["known_scenes"]:
+                p = self.bound_persona(state, scene, event)
+                if state["settings"]["enabled"] and scene not in state["known_scenes"]:
                     state["known_scenes"].append(scene)
-                pid = scenes.resolve(state["bindings"], scene)
-                if not pid:
+                if not p:
                     return
-            await self.fusion.refresh(pid)
+            await self.fusion.refresh(p["id"])
+        except ModelUnavailable:
+            await fail_request(event, self.diagnose, notify, model=True)
+            return
         except Exception:  # noqa: BLE001 - 绑定查询与融合刷新异常必须阻止原生请求继续
             await fail_request(event, self.diagnose, notify)
             return
@@ -512,12 +627,18 @@ class Reverse:
             if self.terminated:
                 return None
             with self.store.transaction() as (latest, db):
-                active = scenes.resolve(latest["bindings"], scene)
-                if not latest["settings"]["enabled"] or not active:
+                p = self.bound_persona(latest, scene, event)
+                if not p:
                     return None
-                p = find(latest["personas"], active)
                 base = render.base_of(p, self.host.bases())
                 cache = self.fusion.inspect(latest, db, p, base)
+                # 融合等待期间若更换正文，旧任务会丢弃结果和错误。不能直接发送新原文。
+                if (
+                    p.get("model_id")
+                    and base
+                    and cache["status"] not in ("ready", "not_needed")
+                ):
+                    raise ModelUnavailable
                 output = render.render(p, base, p["growth"]["x"], cache)
                 pairs = [(ex["user"], ex["assistant"]) for ex in output["examples"]]
             if not cache["last_error"]:
@@ -535,6 +656,8 @@ class Reverse:
             notify,
         )
         if applied:
+            if event.get_extra(MODEL_KEY):
+                req.model = None
             self.diagnose(None)
             if tag_args is not None:
                 self.evaluation.tag(event, *tag_args)

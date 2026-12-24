@@ -24,6 +24,7 @@ type Props = {
 function config(p?: Persona): Draft {
   return {
     name: p?.name ?? '',
+    model_id: p?.model_id ?? null,
     body: p?.body ?? '',
     fixed_settings: p?.fixed_settings ?? '',
     base_persona_id: p?.base_persona_id ?? null,
@@ -36,6 +37,7 @@ function differences(current: Draft, draft: Draft) {
   function fields(d: Draft) {
     return {
       档案名: d.name,
+      专用模型: d.model_id ?? '沿用通用模型',
       反差设定: d.body,
       固定设定: d.fixed_settings,
       基础人格: d.base_persona_id ?? '不使用基础人格',
@@ -86,6 +88,9 @@ export function Editor({
     [loading, setLoading] = useState(false)
   const value = stage ? stages[stage][1] : (p?.growth.x ?? 100)
   const bases = state?.host_meta.base_personas ?? []
+  const models = state?.host_meta.chat_models ?? []
+  const selectedModel = models.find((m) => m.id === draft.model_id)
+  const modelLost = !!draft.model_id && !selectedModel
   const action = !p ? 'persona.create' : stage ? 'growth.set_stage' : 'persona.update'
   function payload(current = p) {
     const data = current
@@ -126,6 +131,7 @@ export function Editor({
   function validate(trial = false) {
     if (!trial && !draft.name.trim()) return invalid('name', '先给这份档案起个名字。')
     if (count(draft.name.trim()) > 24) return invalid('name', '档案名最多 24 字，请缩短一点。')
+    if (modelLost) return invalid('model_id', '专用模型已失效，请重新选择或改用通用模型。')
     if (!draft.body.trim()) return invalid('body', '请在「反差设定」中填写角色的说话方式或行为特点。')
     if (count(draft.body.trim()) > 2000) return invalid('body', '「反差设定」最多 2,000 字。')
     if (count(draft.fixed_settings) > 2000) return invalid('fixed', '「固定设定」最多 2,000 字。')
@@ -233,6 +239,25 @@ export function Editor({
                 onChange={(e) => change({ name: e.target.value })}
               />
             </div>
+            <div className="field">
+              <label htmlFor="model_id">专用模型 <small>选填</small></label>
+              <select
+                id="model_id"
+                value={draft.model_id ?? ''}
+                aria-invalid={modelLost}
+                aria-describedby={invalidField === 'model_id' ? 'editorError modelHint' : 'modelHint'}
+                onChange={(e) => change({ model_id: e.target.value || null })}
+              >
+                <option value="">沿用通用模型（默认）</option>
+                {modelLost && <option value={draft.model_id!} disabled>{draft.model_id}（已失效）</option>}
+                {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+              <small id="modelHint" className={modelLost ? 'err' : undefined}>
+                {modelLost
+                  ? '此档案已暂停回复，请重新选择专用模型或改用通用模型。'
+                  : '反差人格推荐使用无审查机制的模型。选定后，聊天、试聊、设定合成和养成评估都用这个模型。'}
+              </small>
+            </div>
             <div className="field textbody">
               <label htmlFor="body">
                 反差设定 <span className="req">*</span>
@@ -331,6 +356,11 @@ export function Editor({
       {confirm && (
         <Modal title="保存这份角色档案？" label="确认保存" close={() => setConfirm(false)} confirm={submit}>
           <b>{draft.name}</b>
+          {selectedModel ? (
+            <p>专用模型「{selectedModel.name}」将优先处理这份档案的对话和评估，包括获准使用的记忆。模型失效时将停止本轮回复。</p>
+          ) : p?.model_id && (
+            <p>这份档案将恢复使用通用模型。</p>
+          )}
           {updated && (
             <div className="notice alert">
               有人先一步保存了这份档案。请核对两版内容，选「取消」可继续修改。

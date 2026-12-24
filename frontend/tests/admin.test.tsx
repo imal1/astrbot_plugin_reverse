@@ -151,6 +151,8 @@ test('尚无已知场景也要展示删除后每条批量规则的去向，确�
 test('切换评估方式后保留尚未保存的模型选择', () => {
   const snapshot = {...state, settings: {...state.settings, eval_model_mode: 'decision', eval_model_id: 'a'}, host_meta: {...state.host_meta, decision_models: [{id:'a',name:'A'},{id:'b',name:'B'}], chat_models:[{id:'c',name:'C'}]}} as Snapshot
   render(<SettingsPage state={snapshot} write={vi.fn()} dirty={vi.fn()} cleared={vi.fn()} />)
+  expect(screen.getByRole('heading', { name: '通用模型' })).toBeTruthy()
+  expect(screen.getByLabelText('设定合成模型')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('评估用的决策模型'), {target:{value:'b'}})
   fireEvent.click(screen.getByRole('radio', {name:'指定聊天模型'}))
   fireEvent.change(screen.getByLabelText('评估用的聊天模型'), {target:{value:'c'}})

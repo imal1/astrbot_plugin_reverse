@@ -64,10 +64,20 @@ def examples(items, limit=2000):
     return pairs
 
 
-def config(draft, bases, prior=None, preview=False):
+def missing_model(model, models):
+    return model is not None and not any(item["id"] == model for item in models)
+
+
+def config(draft, bases, prior=None, preview=False, *, models=()):
     if not isinstance(draft, dict):
         raise Invalid("draft", "缺少人格草稿。")
     data = {**(prior or {}), **draft}
+    model = data.get("model_id")
+    if model is not None:
+        # AstrBot 用原始 ID 查找提供商，校验时不能把相近 ID 合并。
+        string(model, "model_id", required=True)
+        if missing_model(model, models):
+            raise Invalid("model_id", "专用模型不可用，请重新选择或改用通用模型。")
     base = string(
         data.get("base_persona_id") if data.get("base_persona_id") is not None else "",
         "base_persona_id",
@@ -81,6 +91,7 @@ def config(draft, bases, prior=None, preview=False):
         raise Invalid("base_persona_id", "基础人格已失效，请重新选择。")
     return {
         "name": string(data.get("name", ""), "name", 24, not preview),
+        "model_id": model,
         "body": string(data.get("body"), "body", required=True),
         "fixed_settings": string(data.get("fixed_settings", ""), "fixed_settings"),
         "base_persona_id": base or None,

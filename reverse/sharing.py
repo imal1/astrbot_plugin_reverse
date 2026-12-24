@@ -68,16 +68,17 @@ def export(p):
     return {"text": raw}
 
 
-def create(state, data, bases, copy):
+def create(state, data, bases, copy, *, models=()):
     if copy:
         p = find(state["personas"], data.get("persona_id"))
         source = preview(export(p)["text"])
+        source["draft"]["model_id"] = p.get("model_id")
         base = p["base_persona_id"]
     else:
         source = preview(data.get("text"))
         base = data.get("base_persona_id")
     draft = dict(source["draft"], name=data.get("name"), base_persona_id=base)
-    p = personas.save(state, draft, bases, True)
+    p = personas.save(state, draft, bases, True, models=models)
     start = source["growth"]["x"]
     g = p["growth"]
     g.update(x=start, h=start)

@@ -6,7 +6,16 @@ import json
 
 from .fusion import blend, level, reusable, select_pairs
 from .personas import now
-from .validation import STAGES, Invalid, choice, config, examples, find, string
+from .validation import (
+    STAGES,
+    Invalid,
+    choice,
+    config,
+    examples,
+    find,
+    missing_model,
+    string,
+)
 
 
 def base_of(p, bases):
@@ -41,15 +50,28 @@ def render(p, base, x, cache):
     return result
 
 
-def failure(base):
+def failure(base, model_id=None):
     if not base:
         return {"code": "missing_base", "message": "基础人格已失效，请重新选择。"}
+    if model_id:
+        return {
+            "code": "model_error",
+            "message": "专用模型合成失败，已暂停回复。请检查模型后重试。",
+        }
     return {"code": "model_error", "message": "融合模型暂不可用，请检查模型后重试。"}
+
+
+def fusion_model(host, state, p):
+    return (
+        p.get("model_id")
+        or state["settings"]["fusion_model_id"]
+        or host.default_model()
+    )
 
 
 async def preview(host, state, data, chat):
     bases = host.bases()
-    p = config(data.get("draft"), bases, preview=True)
+    p = config(data.get("draft"), bases, preview=True, models=host.providers())
     base = base_of(p, bases)
     stage = data.get("preview_stage") or data["draft"].get("stage", "full")
     x = STAGES[choice(stage, "preview_stage", tuple(STAGES))]
@@ -64,12 +86,18 @@ async def preview(host, state, data, chat):
         cache.update(last_error=failure(base))
     if base and x < 100:
         try:
-            model = state["settings"]["fusion_model_id"] or host.default_model()
+            model = fusion_model(host, state, p)
             text = await blend(
                 host.generate, model, base["body"], p["body"], p["fixed_settings"], x
             )
             cache.update(source="fusion", text=text)
         except Exception:  # noqa: BLE001 - 提供商异常不得回显
+            if p["model_id"]:
+                raise Invalid(
+                    "model_id",
+                    "专用模型合成失败，请检查模型后重试。",
+                    "model_unavailable",
+                ) from None
             cache.update(last_error=failure(base))
     result = render(p, base, x, cache)
     if chat:
@@ -81,12 +109,17 @@ async def preview(host, state, data, chat):
         try:
             async with asyncio.timeout(45):
                 result["reply"] = await host.generate(
-                    host.default_model(), result["body"], question, contexts
+                    p["model_id"] or host.default_model(),
+                    result["body"],
+                    question,
+                    contexts,
                 )
         except Exception:  # noqa: BLE001 - 提供商异常不得回显
             raise Invalid(
                 "user_message",
-                "试聊失败，请检查默认聊天模型后重试。",
+                "试聊失败，请检查专用模型后重试。"
+                if p["model_id"]
+                else "试聊失败，请检查默认聊天模型后重试。",
                 "model_unavailable",
             ) from None
     return result
@@ -98,7 +131,7 @@ def clear(db, p):
 
 
 def signature(host, state, p, base):
-    model = state["settings"]["fusion_model_id"] or host.default_model()
+    model = fusion_model(host, state, p)
     inputs = [
         p["id"],
         p["cache_revision"],
@@ -125,7 +158,7 @@ class Fusion:
         self.service = service
         self.jobs = {}
 
-    def inspect(self, state, db, p, base):
+    def inspect(self, state, db, p, base, *, models=None):
         result = {
             "status": "not_needed",
             "text": None,
@@ -134,6 +167,18 @@ class Fusion:
             "updated_at": None,
             "fused_x": None,
         }
+        if p.get("model_id") and missing_model(
+            p["model_id"],
+            models if models is not None else self.service.host.providers(),
+        ):
+            return dict(
+                result,
+                status="failed",
+                last_error={
+                    "code": "missing_model",
+                    "message": "专用模型已失效，已暂停回复。请重新选择或改用通用模型。",
+                },
+            )
         if not p["base_persona_id"]:
             return result
         if not base:
@@ -162,7 +207,11 @@ class Fusion:
             p = find(state["personas"], pid)
             base = base_of(p, service.host.bases())
             cache = self.inspect(state, db, p, base)
-            if not base or cache["status"] == "not_needed":
+            if (
+                not base
+                or cache["status"] == "not_needed"
+                or (cache["last_error"] or {}).get("code") == "missing_model"
+            ):
                 return
             if not force and (
                 cache["status"] == "ready" or cache.get("retry_at", 0) > now()
@@ -216,7 +265,9 @@ class Fusion:
                     "updated_at": now(),
                 }
             else:
-                cache.update(last_error=failure(base), retry_at=now() + 60000)
+                cache.update(
+                    last_error=failure(base, p.get("model_id")), retry_at=now() + 60000
+                )
             db.execute(
                 "INSERT OR REPLACE INTO fusion_cache VALUES(?,?)",
                 (p["id"], json.dumps(cache)),

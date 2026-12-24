@@ -2,6 +2,7 @@ export type Stage = 'subtle' | 'emerging' | 'half_hidden' | 'revealing' | 'unmas
 export type Example = { user: string; assistant: string }
 export type Draft = {
   name: string
+  model_id?: string | null
   body: string
   fixed_settings: string
   base_persona_id: string | null

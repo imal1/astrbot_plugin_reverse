@@ -74,6 +74,12 @@ def configure(service, state, data):
     state["eval_generation"] = state.get("eval_generation", 0) + 1
 
 
+def evaluation_model(p, settings):
+    if p.get("model_id"):
+        return "custom_llm", p["model_id"]
+    return settings["eval_model_mode"], settings["eval_model_id"]
+
+
 def validate(raw):
     if not isinstance(raw, dict):
         raise TypeError
@@ -239,7 +245,7 @@ class Evaluation:
                 p, base, m = active
                 g = p["growth"]
                 s = state["settings"]
-                model = s["eval_model_id"]
+                mode, model = evaluation_model(p, s)
                 payload = {
                     "base": base["body"],
                     "reverse": p["body"],
@@ -259,7 +265,7 @@ class Evaluation:
                     if materials:
                         payload["memories"] = materials
                 async with asyncio.timeout(45):
-                    if s["eval_model_mode"] == "decision":
+                    if mode == "decision":
                         raw = await self.service.host.judge(model, RULE, payload)
                     else:
                         schema = "只返回JSON，relevant和habit(强化习惯)为布尔值，direction为up/flat/down，strength与confidence为0到1数值。"
